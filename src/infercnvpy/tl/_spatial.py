@@ -197,6 +197,10 @@ def spatial_regions(
     n_sweeps, converged = 0, True
     if beta > 0:
         n_sweeps, converged = _icm(W.indptr, W.indices, W.data, unary, labels, float(beta), n_iter)
+    elif probabilities is not None and adata.n_obs > 0 and k > 0:
+        best = np.argmin(unary, axis=1)
+        keep_tie = unary[np.arange(adata.n_obs), labels] == unary[np.arange(adata.n_obs), best]
+        labels = np.where(keep_tie, labels, best)
     n_changed = int(np.count_nonzero(labels != before))
     log_result(
         "spatial_regions",
