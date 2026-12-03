@@ -145,7 +145,7 @@ def copy_number(
 
     1. keep cells with at least `min_genes` detected genes and genes detected in at least `min_detection` of them
        (on chromosomes named like "chr1"); sum each cell's counts in windows of `window_size` genes;
-    2. cluster cells by expression (k-means with 10 random starts on the principal components of the most variable
+    2. cluster cells by expression (k-means, best of 3 k-means++ starts, on the principal components of the most variable
        genes, both on all cells); these clusters are the expression types (with `reference_cat`, the reference cells
        and the other cells are clustered separately, so that every type is either reference or not). A copy number
        HMM on the difference of the pooled profiles of every pair of types groups the types that differ in expression
