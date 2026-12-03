@@ -18,6 +18,7 @@ from infercnvpy._util import (
     _is_dask,
     _obs_column,
     _params_for_uns,
+    _renamed_random_state,
     _splice_doc,
 )
 
@@ -159,8 +160,9 @@ _ITH_DOC = {
             so the estimate is consistent (it converges to the exact score as `n_pairs` grows); its
             error shrinks like `1 / sqrt(n_pairs)` and the cost no longer grows with the group size.
             Groups with fewer pairs are computed exactly. Default: all pairs (exact).
-        random_state
-            Seed for drawing the pairs with `n_pairs`.
+        rng
+            Seed or :class:`numpy.random.Generator` for drawing the pairs with `n_pairs`. `None` gives different
+            results on each run. The earlier name `random_state` still works.
         exclude_self_pairs
             Leave out the correlation of each cell with itself. These self-pairs are always 1;
             including them (the default, as in earlier versions) raises the upper quartile for small
@@ -179,6 +181,7 @@ _ITH_DOC = {
 }
 
 
+@_renamed_random_state
 @_deprecated_positional("groupby")
 @_splice_doc(**_ITH_DOC)
 def ithgex(
@@ -191,7 +194,7 @@ def ithgex(
     key_added: str = "ithgex",
     n_jobs: int | None = None,
     n_pairs: int | None = None,
-    random_state: int | None = 0,
+    rng: int | np.random.Generator | None = 0,
     exclude_self_pairs: bool = False,
 ) -> Mapping[str, float] | None:
     """Compute the ITHGEX diversity score based on gene expression :cite:`Wu2021`.
@@ -244,9 +247,10 @@ def ithgex(
         use_raw = False
     field = f"adata.layers[{layer!r}]" if layer is not None else "adata.raw.X" if use_raw else "adata.X"
     X = _as_matrix(_choose_mtx_rep(adata, use_raw, layer), f"the expression matrix (`{field}`)")
-    return _ith(adata, X, groupby, key_added, inplace, n_jobs, n_pairs, random_state, exclude_self_pairs)
+    return _ith(adata, X, groupby, key_added, inplace, n_jobs, n_pairs, rng, exclude_self_pairs)
 
 
+@_renamed_random_state
 @_deprecated_positional("groupby")
 @_splice_doc(**_ITH_DOC)
 def ithcna(
@@ -258,7 +262,7 @@ def ithcna(
     inplace: bool = True,
     n_jobs: int | None = None,
     n_pairs: int | None = None,
-    random_state: int | None = 0,
+    rng: int | np.random.Generator | None = 0,
     exclude_self_pairs: bool = False,
 ) -> Mapping[str, float] | None:
     """Compute the ITHCNA diversity score based on copy number variation :cite:`Wu2021`.
@@ -311,7 +315,7 @@ def ithcna(
         )
         key = use_rep
     X = _as_matrix(adata.obsm[key], f"`obsm[{key!r}]`")
-    return _ith(adata, X, groupby, key_added, inplace, n_jobs, n_pairs, random_state, exclude_self_pairs)
+    return _ith(adata, X, groupby, key_added, inplace, n_jobs, n_pairs, rng, exclude_self_pairs)
 
 
 def _ith(
@@ -322,13 +326,13 @@ def _ith(
     inplace: bool,
     n_jobs: int | None,
     n_pairs: int | None,
-    random_state: int | None,
+    rng: int | np.random.Generator | None,
     exclude_self_pairs: bool,
 ):
     """IQR of the cell-cell correlations of the rows of `X` within each group of `adata.obs[groupby]`."""
     codes = _obs_column(adata, groupby).astype("category").cat
     with numba_threads(n_jobs):
-        rng = np.random.default_rng(random_state)
+        rng = np.random.default_rng(rng)
         sizes = np.bincount(codes.codes[codes.codes >= 0], minlength=len(codes.categories))
         values = np.full(len(sizes) + 1, np.nan)  # the last one for code -1 (no group)
         scores, sampled, heavy = {}, [], []

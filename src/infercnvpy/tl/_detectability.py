@@ -16,7 +16,16 @@ from scipy.stats import norm
 
 from infercnvpy._logging import SKIP_OWN_FRAMES, log_result
 from infercnvpy._numba import numba_threads
-from infercnvpy._util import _as_df, _as_list, _as_matrix, _check_counts, _obs_column, _params_for_uns, _reference_cells
+from infercnvpy._util import (
+    _as_df,
+    _as_list,
+    _as_matrix,
+    _check_counts,
+    _obs_column,
+    _params_for_uns,
+    _reference_cells,
+    _renamed_random_state,
+)
 from infercnvpy.tl._copy_number import HG38_LENGTHS
 from infercnvpy.tl._detectability_kernels import _arm_information, _nb_moments
 from infercnvpy.tl._infercnv import _group_sums, _kernel_ready, _natural_sort
@@ -38,6 +47,7 @@ _CHUNKS = 16  # row chunks of the kernels' sums: fixed, so that the sums don't d
 _MIN_REF_COUNTS = 20  # reference counts of a gene below which its dispersion is not trusted on its own
 
 
+@_renamed_random_state
 def detectability(
     adata: AnnData,
     *,
@@ -54,7 +64,7 @@ def detectability(
     power: float = 0.8,
     centromeres: Literal["hg38"] | Mapping[str, float] = "hg38",
     exclude_chromosomes: Sequence[str] | None = ("chrY",),
-    random_state: int = 0,
+    rng: int | np.random.Generator | None = 0,
     n_jobs: int | None = None,
     key_added: str = "detectability",
     inplace: bool = True,
@@ -124,8 +134,9 @@ def detectability(
     exclude_chromosomes
         Chromosomes to leave out, one name or a list. `None` leaves out none. The default leaves out chrY, as
         :func:`infercnvpy.tl.copy_number` does, so chrX is included. In cells of a male donor, chrX has one copy.
-    random_state
-        Seed of the thinning for `depth`. Each target depth gets its own stream, so the rows of one depth don't depend
+    rng
+        Seed or :class:`numpy.random.Generator` of the thinning for `depth`. `None` gives different results on each
+        run. The earlier name `random_state` still works. Each target depth gets its own stream, so the rows of one depth don't depend
         on the other depths in the list.
     n_jobs
         Number of numba threads. Default: numba's setting.
@@ -275,6 +286,8 @@ def detectability(
     targets = [observed] if depth is None else np.asarray(depth, dtype=float).ravel().tolist()
     if not targets or not all(np.isfinite(t) and t > 0 for t in targets):
         raise ValueError(f"`depth` must be one or more positive numbers, got {depth!r}.")
+    # an integer seeds each depth's own stream; a Generator or None first draws that integer
+    seed = int(rng) if isinstance(rng, int | np.integer) else int(np.random.default_rng(rng).integers(2**63))
     if (far := max(targets) / observed) > 2:
         warnings.warn(
             f"`depth` goes up to {far:.1f} times the observed median of {observed:.0f} counts per cell. Beyond 2 times "
@@ -298,8 +311,8 @@ def detectability(
                 assert base is not None
                 fit, null_var, source = base, _measured(base), "measured"
             elif f < 1:
-                rng = np.random.default_rng([random_state, int(round(target * 1000))])
-                thinned = _thin(X, f, rng)
+                rng_t = np.random.default_rng([seed, int(round(target * 1000))])
+                thinned = _thin(X, f, rng_t)
                 fit = model.at(thinned).run(thinned, 1.0)
                 null_var, source = _measured(fit), "measured"
             else:
@@ -328,7 +341,7 @@ def detectability(
         power=power,
         centromeres=centromeres if isinstance(centromeres, str) else dict(centromeres),
         exclude_chromosomes=exclude,
-        random_state=random_state,
+        rng=rng,
         observed_depth=observed,
         n_reference=n_ref,
     )
