@@ -32,7 +32,15 @@ from tqdm.auto import tqdm
 
 from infercnvpy._logging import log, log_result
 from infercnvpy._numba import n_kernel_chunks, numba_threads
-from infercnvpy._util import _as_list, _as_matrix, _check_counts, _listed, _params_for_uns, _reference_cells
+from infercnvpy._util import (
+    _as_list,
+    _as_matrix,
+    _check_counts,
+    _listed,
+    _params_for_uns,
+    _reference_cells,
+    _renamed_random_state,
+)
 from infercnvpy.tl import _copy_number_kernels as K
 from infercnvpy.tl._infercnv import NO_CHR_NAMES, _check_var, _natural_sort, _on_used_chromosomes, _Rows
 from infercnvpy.tl._infercnv_kernels import _group_sums_csr
@@ -107,6 +115,7 @@ _MIN_PANEL_GENES = 1000  # genes passing the filters below which the calls are u
 _MIN_MEDIAN_COUNTS = 150  # median counts per cell in those genes below which the calls are undetermined
 
 
+@_renamed_random_state
 def copy_number(
     adata: AnnData,
     *,
@@ -131,7 +140,7 @@ def copy_number(
     bin_size: int = 1_000_000,
     chunksize: int = 5000,
     n_restarts: int = 5,
-    random_state: int | np.random.Generator = 0,
+    rng: int | np.random.Generator | None = 0,
     key_added: str = "copy_number",
     inplace: bool = True,
     n_jobs: int | None = None,
@@ -283,8 +292,9 @@ def copy_number(
         best with those of the other fits (the highest mean share of cells with the same call), so all of its outputs,
         i.e. labels, clones, profiles and segments, come from that one fit. `copy_number_stability` holds the share of the fits
         that agree with each cell's label. The run time grows about linearly with `n_restarts`; 1 fits once.
-    random_state
-        Seed (or random number generator) of the k-means starts of all fits and of the sample of `max_fit_cells`.
+    rng
+        Seed or :class:`numpy.random.Generator` of the k-means starts of all fits and of the sample of
+        `max_fit_cells`. `None` gives different results on each run. The earlier name `random_state` still works.
     key_added
         Name of the results in `adata.obs`, `adata.obsm` and `adata.uns`.
     inplace
@@ -391,9 +401,9 @@ def copy_number(
         min_detection=min_detection, window_size=window_size, n_clusters=n_clusters, segment_length=segment_length,
         min_burden=min_burden, normal_markers=normal_markers, n_iter=n_iter, max_fit_cells=max_fit_cells,
         connectivity_key=connectivity_key, max_neighbor_weight=max_neighbor_weight, force_calls=force_calls,
-        bin_size=bin_size, n_restarts=n_restarts, random_state=random_state,
+        bin_size=bin_size, n_restarts=n_restarts, rng=rng,
     )  # fmt: skip
-    rng = np.random.default_rng(random_state)
+    rng = np.random.default_rng(rng)
     expr = _as_matrix(adata.X if layer is None else adata.layers[layer], lazy=True)
     if isinstance(expr, np.ndarray):  # the kernels read CSR; convert once, not per block and pass
         expr = sp.csr_matrix(expr)

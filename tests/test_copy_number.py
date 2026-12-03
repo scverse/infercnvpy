@@ -127,7 +127,7 @@ def test_kmeans_finds_separated_clusters_without_empty_ones():
 def test_kmeans_keeps_the_start_with_the_smallest_inertia():
     rng = np.random.default_rng(0)
     X = rng.normal(size=(2000, 4))
-    inertia = lambda labels: sum(((X[labels == c] - X[labels == c].mean(0)) ** 2).sum() for c in np.unique(labels))  # noqa: E731
+    inertia = lambda labels: sum(((X[labels == c] - X[labels == c].mean(0)) ** 2).sum() for c in np.unique(labels))
     one = inertia(M._kmeans(X, 8, np.random.default_rng(3), n_starts=1))
     many = inertia(M._kmeans(X, 8, np.random.default_rng(3), n_starts=10))
     assert many <= one + 1e-9  # the first start is among the ten
@@ -178,10 +178,10 @@ def test_expression_pcs_do_not_depend_on_blocks(monkeypatch):
 
 
 def test_copy_number_generator_seed():
-    """A Generator works as `random_state` and gives the results of its integer seed."""
+    """A Generator works as `rng` and gives the results of its integer seed."""
     adata = _simulate()
-    a = cnv.tl.copy_number(adata, n_jobs=2, inplace=False, random_state=7, n_restarts=2)[0]
-    b = cnv.tl.copy_number(adata, n_jobs=2, inplace=False, random_state=np.random.default_rng(7), n_restarts=2)[0]
+    a = cnv.tl.copy_number(adata, n_jobs=2, inplace=False, rng=7, n_restarts=2)[0]
+    b = cnv.tl.copy_number(adata, n_jobs=2, inplace=False, rng=np.random.default_rng(7), n_restarts=2)[0]
     pd.testing.assert_frame_equal(a, b)
 
 
@@ -875,8 +875,8 @@ def test_copy_number_max_neighbor_weight(cap):
 def test_parameters_can_be_written(tmp_path):
     """A Generator seed is stored as None, so that the AnnData can be written."""
     adata = _simulate(depth=60)
-    cnv.tl.copy_number(adata, min_genes=5, min_detection=0.01, random_state=np.random.default_rng(0))
-    assert adata.uns["copy_number"]["params"]["random_state"] is None
+    cnv.tl.copy_number(adata, min_genes=5, min_detection=0.01, rng=np.random.default_rng(0))
+    assert adata.uns["copy_number"]["params"]["rng"] is None
     adata.write_h5ad(tmp_path / "a.h5ad")
 
 
@@ -945,3 +945,12 @@ def test_copy_number_does_not_depend_on_n_jobs():
     a, b = (cnv.tl.copy_number(adata, n_restarts=1, n_jobs=n, inplace=False) for n in (1, 2))
     pd.testing.assert_frame_equal(a[0], b[0], check_exact=True)
     np.testing.assert_array_equal(a[1], b[1])
+
+
+def test_random_state_is_the_earlier_name_of_rng():
+    adata = _simulate()
+    kw = {"n_jobs": 2, "inplace": False, "n_restarts": 1}
+    a = cnv.tl.copy_number(adata, rng=3, **kw)[0]
+    pd.testing.assert_frame_equal(a, cnv.tl.copy_number(adata, random_state=3, **kw)[0])
+    with pytest.raises(TypeError, match="only `rng`"):
+        cnv.tl.copy_number(adata, rng=3, random_state=3, **kw)
