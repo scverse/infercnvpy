@@ -63,7 +63,7 @@ HG38_LENGTHS = {
 }  # fmt: skip
 
 _KMEANS_ITER = 30  # most Lloyd iterations of k-means
-_KMEANS_STARTS = 10  # k-means starts; the one with the smallest sum of squared distances is kept
+_KMEANS_STARTS = 3  # k-means starts; the one with the smallest sum of squared distances is kept
 
 LABELS = ("aneuploid", "diploid", "not.defined", "undetermined")
 UNDETERMINED = LABELS[3]
