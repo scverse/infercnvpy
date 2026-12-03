@@ -28,7 +28,7 @@ dynamic = [ "version" ]
 dependencies = [
   "anndata>=0.12",
   # k-means of tl.copy_number (fast_array_utils.cluster); main until the release that ships it, then ">=" that release
-  "fast-array-utils[accel] @ git+https://github.com/scverse/fast-array-utils@366ed0e",
+  "fast-array-utils[accel] @ git+https://github.com/scverse/fast-array-utils@366ed0ec9c17903658a3aa317e86cc8eaeda17a8",
   "leidenalg>=0.11",
   "matplotlib>=3.10",
   "numba>=0.61.2",                        # first release with numpy 2.2 and python 3.13
