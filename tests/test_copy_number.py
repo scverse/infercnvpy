@@ -110,21 +110,6 @@ def test_expression_pcs_match_dense_pca(monkeypatch, sparse_gram, dense_eigh):
     assert (peak > 0).all()  # sign convention
 
 
-def test_kmeans_kernel_matches_numpy():
-    rng = np.random.default_rng(0)
-    X, C, k = rng.normal(size=(200, 4)), rng.normal(size=(6, 4)), 3  # two starts of 3 centres
-    labels, dist = np.empty((200, 2), dtype=np.int64), np.empty((200, 2))
-    sums, counts = np.zeros((5, 6, 4)), np.zeros((5, 6))
-    K.kmeans_assign(X @ C.T, X, (C**2).sum(1), k, labels, dist, sums, counts)
-    for s in range(2):
-        d2 = ((X[:, None, :] - C[None, s * k : (s + 1) * k]) ** 2).sum(-1)
-        np.testing.assert_array_equal(labels[:, s], d2.argmin(1))
-        np.testing.assert_allclose(dist[:, s], d2.min(1), atol=1e-12)
-        for j in range(k):
-            np.testing.assert_allclose(sums.sum(0)[s * k + j], X[labels[:, s] == j].sum(0), atol=1e-12)
-            assert counts.sum(0)[s * k + j] == (labels[:, s] == j).sum()
-
-
 def test_kmeans_finds_separated_clusters_without_empty_ones():
     rng = np.random.default_rng(0)
     truth = rng.integers(0, 6, 3000)
@@ -132,28 +117,28 @@ def test_kmeans_finds_separated_clusters_without_empty_ones():
     found = M._kmeans(X, 6, np.random.default_rng(1))
     assert len(np.unique(found)) == 6
     assert len(np.unique(truth * 6 + found)) == 6  # the same partition
-    # three distinct points, repeated: in every start of these seeds one point is picked twice, so a cluster empties
-    # and must restart at the point without a centre
+    # three distinct points, repeated: every cluster keeps a point
     X, truth = np.repeat(np.eye(3), 50, axis=0), np.repeat(np.arange(3), 50)
-    for seed in (0, 1, 3, 4):
-        rng = np.random.default_rng(seed)
-        assert all(len(np.unique(truth[rng.choice(150, 3, replace=False)])) < 3 for _ in range(2))
+    for seed in range(5):
         found = M._kmeans(X, 3, np.random.default_rng(seed), n_starts=2)
         assert len(np.unique(found)) == 3 and len(np.unique(truth * 3 + found)) == 3
 
 
-def test_kmeans_sums_do_not_depend_on_threads():
-    """The centroid sums of the k-means pass are bit for bit the same with 1 and 2 threads (fixed chunks)."""
+def test_kmeans_keeps_the_start_with_the_smallest_inertia():
     rng = np.random.default_rng(0)
-    X, C = rng.normal(size=(20_000, 8)), rng.normal(size=(20, 8))  # two starts of 10 centres
-    out = []
-    for threads in (1, 2):
-        sums, counts = np.zeros((M._PCA_CHUNKS, 20, 8)), np.zeros((M._PCA_CHUNKS, 20))
-        with numba_threads(threads):
-            K.kmeans_assign(X @ C.T, X, (C**2).sum(1), 10, np.empty((20_000, 2), np.int64), np.empty((20_000, 2)), sums,
-                            counts)  # fmt: skip
-        out.append(sums.sum(axis=0))
-    np.testing.assert_array_equal(*out)
+    X = rng.normal(size=(2000, 4))
+    inertia = lambda labels: sum(((X[labels == c] - X[labels == c].mean(0)) ** 2).sum() for c in np.unique(labels))  # noqa: E731
+    one = inertia(M._kmeans(X, 8, np.random.default_rng(3), n_starts=1))
+    many = inertia(M._kmeans(X, 8, np.random.default_rng(3), n_starts=10))
+    assert many <= one + 1e-9  # the first start is among the ten
+
+
+def test_kmeans_is_reproducible():
+    X = np.random.default_rng(0).normal(size=(5000, 6))
+    a = M._kmeans(X, 7, np.random.default_rng(5))
+    np.testing.assert_array_equal(a, M._kmeans(X, 7, np.random.default_rng(5)))
+    with numba_threads(1):
+        np.testing.assert_array_equal(a, M._kmeans(X, 7, np.random.default_rng(5)))
 
 
 @pytest.mark.parametrize("size", [None, 4, 7, 25, 1000])

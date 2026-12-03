@@ -27,6 +27,8 @@ classifiers = [
 dynamic = [ "version" ]
 dependencies = [
   "anndata>=0.12",
+  # k-means of tl.copy_number (fast_array_utils.cluster); main until the release that ships it, then ">=" that release
+  "fast-array-utils[accel] @ git+https://github.com/scverse/fast-array-utils@366ed0e",
   "leidenalg>=0.11",
   "matplotlib>=3.10",
   "numba>=0.61.2",                        # first release with numpy 2.2 and python 3.13
@@ -216,3 +218,6 @@ skip = [
   "docs/references.md",
   "docs/notebooks/example.ipynb",
 ]
+
+[tool.hatch.metadata]
+allow-direct-references = true  # fast-array-utils from git until it releases cluster; remove then
