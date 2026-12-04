@@ -22,6 +22,7 @@ import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 from anndata import AnnData
+from fast_array_utils.cluster import kmeans
 from scipy.cluster import hierarchy
 from scipy.ndimage import median_filter
 from scipy.optimize import nnls
@@ -31,7 +32,15 @@ from tqdm.auto import tqdm
 
 from infercnvpy._logging import log, log_result
 from infercnvpy._numba import n_kernel_chunks, numba_threads
-from infercnvpy._util import _as_list, _as_matrix, _check_counts, _listed, _params_for_uns, _reference_cells
+from infercnvpy._util import (
+    _as_list,
+    _as_matrix,
+    _check_counts,
+    _listed,
+    _params_for_uns,
+    _reference_cells,
+    _renamed_random_state,
+)
 from infercnvpy.tl import _copy_number_kernels as K
 from infercnvpy.tl._infercnv import NO_CHR_NAMES, _check_var, _natural_sort, _on_used_chromosomes, _Rows
 from infercnvpy.tl._infercnv_kernels import _group_sums_csr
@@ -62,8 +71,7 @@ HG38_LENGTHS = {
 }  # fmt: skip
 
 _KMEANS_ITER = 30  # most Lloyd iterations of k-means
-_KMEANS_STARTS = 10  # random starts of k-means, run together
-_KMEANS_ROWS = 8192  # rows per matrix product of k-means
+_KMEANS_STARTS = 3  # k-means starts; the one with the smallest sum of squared distances is kept
 
 LABELS = ("aneuploid", "diploid", "not.defined", "undetermined")
 UNDETERMINED = LABELS[3]
@@ -83,7 +91,7 @@ _N_HVG = 2000
 _N_PCS = 30
 _BLOCK = 25  # genes per block of the genomic statistics (flatness, smooth amplitude, mode); fewer on small panels
 _MIN_CLONE = 5
-_PCA_CHUNKS = 16  # row chunks of float sums (PCA, k-means, dispersion): fixed, so that they don't depend on `n_jobs`
+_PCA_CHUNKS = 16  # row chunks of float sums (PCA, dispersion): fixed, so that they don't depend on `n_jobs`
 _GRAM_CHUNKS = 4  # row chunks (p x p slabs) of the Gram matrix from sparse rows
 _GRAM_TILE = 4096  # cells per dense tile of the Gram matrix from dense rows
 _SPARSE_GRAM = 0.1  # share of nonzeros in the highly variable genes below which the Gram matrix uses the sparse rows
@@ -107,6 +115,7 @@ _MIN_PANEL_GENES = 1000  # genes passing the filters below which the calls are u
 _MIN_MEDIAN_COUNTS = 150  # median counts per cell in those genes below which the calls are undetermined
 
 
+@_renamed_random_state
 def copy_number(
     adata: AnnData,
     *,
@@ -131,7 +140,7 @@ def copy_number(
     bin_size: int = 1_000_000,
     chunksize: int = 5000,
     n_restarts: int = 5,
-    random_state: int | np.random.Generator = 0,
+    rng: int | np.random.Generator | None = 0,
     key_added: str = "copy_number",
     inplace: bool = True,
     n_jobs: int | None = None,
@@ -145,9 +154,9 @@ def copy_number(
 
     1. keep cells with at least `min_genes` detected genes and genes detected in at least `min_detection` of them
        (on chromosomes named like "chr1"); sum each cell's counts in windows of `window_size` genes;
-    2. cluster cells by expression (k-means with 10 random starts on the principal components of the most variable
-       genes, both on all cells); these clusters are the expression types (with `reference_cat`, the reference cells
-       and the other cells are clustered separately, so that every type is either reference or not). A copy number
+    2. cluster cells by expression (k-means, best of 3 k-means++ starts, on the principal components of the most
+       variable genes, both on all cells); these clusters are the expression types (with `reference_cat`, the reference
+       cells and the other cells are clustered separately, so that every type is either reference or not). A copy number
        HMM on the difference of the pooled profiles of every pair of types groups the types that differ in expression
        only;
     3. take the first baseline from the groups whose pooled profile is flat along the genome, and from groups that
@@ -283,8 +292,9 @@ def copy_number(
         best with those of the other fits (the highest mean share of cells with the same call), so all of its outputs,
         i.e. labels, clones, profiles and segments, come from that one fit. `copy_number_stability` holds the share of the fits
         that agree with each cell's label. The run time grows about linearly with `n_restarts`; 1 fits once.
-    random_state
-        Seed (or random number generator) of the k-means starts of all fits and of the sample of `max_fit_cells`.
+    rng
+        Seed or :class:`numpy.random.Generator` of the k-means starts of all fits and of the sample of
+        `max_fit_cells`. `None` gives different results on each run. The earlier name `random_state` still works.
     key_added
         Name of the results in `adata.obs`, `adata.obsm` and `adata.uns`.
     inplace
@@ -391,9 +401,9 @@ def copy_number(
         min_detection=min_detection, window_size=window_size, n_clusters=n_clusters, segment_length=segment_length,
         min_burden=min_burden, normal_markers=normal_markers, n_iter=n_iter, max_fit_cells=max_fit_cells,
         connectivity_key=connectivity_key, max_neighbor_weight=max_neighbor_weight, force_calls=force_calls,
-        bin_size=bin_size, n_restarts=n_restarts, random_state=random_state,
+        bin_size=bin_size, n_restarts=n_restarts, rng=rng,
     )  # fmt: skip
-    rng = np.random.default_rng(random_state)
+    rng = np.random.default_rng(rng)
     expr = _as_matrix(adata.X if layer is None else adata.layers[layer], lazy=True)
     if isinstance(expr, np.ndarray):  # the kernels read CSR; convert once, not per block and pass
         expr = sp.csr_matrix(expr)
@@ -1676,37 +1686,16 @@ def _csr(X) -> sp.csr_matrix:
 
 
 def _kmeans(X: np.ndarray, k: int, rng, n_starts: int = _KMEANS_STARTS) -> np.ndarray:
-    """Cluster of each row of `X`: Lloyd's k-means on all rows, the best of `n_starts` random starts; no empty clusters.
+    """Cluster of each row of `X`: k-means on all rows, the best of `n_starts` starts; no empty clusters.
 
-    Each start begins at `k` random rows, and the starts run together: per iteration, one matrix product gives the
-    distances of the rows to the centres of every start, and one pass finds the nearest centres and sums the rows. A
-    cluster that empties restarts at the row farthest from its centre. The iterations stop when no row changes its
-    cluster (at most `_KMEANS_ITER`), and the start with the smallest sum of squared distances is kept.
+    Each start is :func:`fast_array_utils.cluster.kmeans` (k-means++ seeding, then Lloyd iterations) with a seed drawn
+    from `rng`, and the start with the smallest sum of squared distances is kept.
     """
     X = np.ascontiguousarray(X, dtype=np.float64)
-    n, d = X.shape
-    k = min(k, n)
-    C = np.concatenate([X[rng.choice(n, k, replace=False)] for _ in range(n_starts)])
-    labels = np.full((n, n_starts), -1, dtype=np.int64)
-    dist = np.empty((n, n_starts))
-    for it in range(_KMEANS_ITER + 1):
-        previous = labels.copy()
-        sums, counts = np.zeros((_PCA_CHUNKS, len(C), d)), np.zeros((_PCA_CHUNKS, len(C)))
-        c2 = (C**2).sum(axis=1)
-        for i0 in range(0, n, _KMEANS_ROWS):
-            rows = slice(i0, min(n, i0 + _KMEANS_ROWS))
-            K.kmeans_assign(X[rows] @ C.T, X[rows], c2, k, labels[rows], dist[rows], sums, counts)
-        size, total = counts.sum(axis=0), sums.sum(axis=0)
-        empty = size == 0
-        if it == _KMEANS_ITER or (not empty.any() and (labels == previous).all()):
-            break
-        C = np.where(empty[:, None], C, total / np.maximum(size, 1)[:, None])
-        for j in np.flatnonzero(empty):
-            far = int(np.argmax(dist[:, j // k]))
-            C[j] = X[far]
-            dist[far, j // k] = -1.0
-    best = int(np.argmin(dist.sum(axis=0)))
-    return np.unique(labels[:, best], return_inverse=True)[1]
+    k = min(k, len(X))
+    seeds = rng.integers(np.iinfo(np.int64).max, size=n_starts)
+    best = min((kmeans(X, k, rng=int(seed), max_iter=_KMEANS_ITER) for seed in seeds), key=lambda r: r.inertia)
+    return np.unique(best.labels, return_inverse=True)[1]
 
 
 def _kmeans_split(X: np.ndarray, k: int, rng, ref: np.ndarray, share: float) -> tuple[np.ndarray, np.ndarray]:

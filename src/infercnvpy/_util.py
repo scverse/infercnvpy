@@ -179,6 +179,20 @@ def _splice_doc[F: Callable[..., Any]](**blocks: str) -> Callable[[F], F]:
     return decorate
 
 
+def _renamed_random_state[F: Callable[..., Any]](fn: F) -> F:
+    """Accept `random_state`, the earlier name of `rng`, as a keyword argument (scanpy does the same)."""
+
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        if "random_state" in kwargs:
+            if "rng" in kwargs:
+                raise TypeError(f"{fn.__name__}() got both `rng` and `random_state`; pass only `rng`.")
+            kwargs["rng"] = kwargs.pop("random_state")
+        return fn(*args, **kwargs)
+
+    return wrapper  # type: ignore[return-value]
+
+
 def _deprecated_positional[F: Callable[..., Any]](*names: str, until: str = "0.8.0") -> Callable[[F], F]:
     """Accept the keyword-only arguments `names` positionally, in this order, with a FutureWarning.
 
