@@ -31,7 +31,7 @@ dependencies = [
   "fast-array-utils[accel] @ git+https://github.com/scverse/fast-array-utils@366ed0ec9c17903658a3aa317e86cc8eaeda17a8",
   "leidenalg>=0.11",
   "matplotlib>=3.10",
-  "numba>=0.61.2",                        # first release with numpy 2.2 and python 3.13
+  "numba>=0.61.2",                                                                                                      # first release with numpy 2.2 and python 3.13
   "numpy>=2.2",
   "pandas>=2.3",
   "pooch>=1.8",
@@ -42,7 +42,7 @@ dependencies = [
   "scverse-misc[datasets]>=0.1.8",
   # for debug logging (referenced from the issue template)
   "session-info2>=0.2",
-  "tqdm>=4.66",                           # progress bar of tl.copy_number
+  "tqdm>=4.66",                                                                                                         # progress bar of tl.copy_number
 ]
 optional-dependencies.biomart = [ "pybiomart>=0.2" ]  # only on bioconda, so optional for conda-forge
 optional-dependencies.dask = [ "anndata[dask,lazy]" ]  # dask arrays, and anndata.experimental.read_lazy
@@ -90,6 +90,7 @@ typecheck = [
 [tool.hatch]
 version.source = "vcs"
 version.raw-options.git_describe_command = "git describe --dirty --tags --long --match v*"
+metadata.allow-direct-references = true  # fast-array-utils from git until it releases cluster; remove then
 build.targets.sdist.exclude = [ "/docs", "/tests" ]
 envs.default.installer = "uv"
 envs.default.dependency-groups = [ "dev" ]
@@ -218,6 +219,3 @@ skip = [
   "docs/references.md",
   "docs/notebooks/example.ipynb",
 ]
-
-[tool.hatch.metadata]
-allow-direct-references = true  # fast-array-utils from git until it releases cluster; remove then
