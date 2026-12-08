@@ -10,8 +10,9 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import scipy.sparse as sp
+from anndata.acc import A
 
-from infercnvpy._logging import SKIP_OWN_FRAMES
+from infercnvpy._logging import SKIP_OWN_FRAMES, log
 
 
 def _as_matrix(x, what: str = "the expression matrix", *, lazy: bool = False):
@@ -46,23 +47,30 @@ def _as_matrix(x, what: str = "the expression matrix", *, lazy: bool = False):
     raise TypeError(f"infercnvpy needs {what} as {kinds}, got {type(x).__name__}.")
 
 
-def _check_adata_in_memory(adata, *, backed: bool = False, lazy: bool = False) -> None:
-    """Raise the "load it first" error for a backed AnnData (with `backed`) or one from `read_lazy` (with `lazy`)."""
-    if backed and adata.isbacked:
-        kind = "a backed AnnData"
-    elif lazy and not isinstance(adata.obs, pd.DataFrame):
-        kind = "an AnnData from `anndata.experimental.read_lazy`"
-    else:
-        return
-    raise TypeError(
-        f"This function needs the AnnData in memory, got {kind}. Load it first with `adata = adata.to_memory()`."
-    )
+def _check_adata_in_memory(adata) -> None:
+    """Raise the "load it first" error for an AnnData from `read_lazy`."""
+    if not isinstance(adata.obs, pd.DataFrame):
+        raise TypeError(
+            "This function needs the AnnData in memory, got an AnnData from `anndata.experimental.read_lazy`. "
+            "Load it first with `adata = adata.to_memory()`."
+        )
 
 
-def _graph(adata, neighbors_key: str):
+def _cnv_rep(adata, use_rep: str, func: str):
+    """The accessor of `obsm[f"X_{use_rep}"]`, in memory; computes the default PCA (`"cnv_pca"`) if it is missing."""
+    if f"X_{use_rep}" not in adata.obsm and use_rep == "cnv_pca":
+        from infercnvpy.tl import pca
+
+        pca(adata)
+        log.info(f"{func}: computed X_cnv_pca with default parameters, as it was not in adata.obsm")
+    if f"X_{use_rep}" not in adata.obsm:
+        raise ValueError(f"Did not find X_{use_rep} in `.obsm.keys()`. You need to compute it first.")
+    _as_matrix(adata.obsm[f"X_{use_rep}"], f"`obsm['X_{use_rep}']`")
+    return A.obsm[f"X_{use_rep}"]
+
+
+def _neighbors_graph(adata, neighbors_key: str):
     """The accessor of the graph that `pp.neighbors(key_added=neighbors_key)` stored, in memory (not from `read_lazy`)."""
-    from anndata.acc import A
-
     key = str(adata.uns.get(neighbors_key, {}).get("connectivities_key", f"{neighbors_key}_connectivities"))
     if key not in adata.obsp:
         raise KeyError(f"No neighborhood graph `obsp[{key!r}]`. Run `pp.neighbors(key_added={neighbors_key!r})` first.")

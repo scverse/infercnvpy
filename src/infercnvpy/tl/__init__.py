@@ -5,12 +5,12 @@ import scanpy as sc
 from anndata import AnnData
 from anndata.acc import A
 
-from infercnvpy._logging import log
 from infercnvpy._util import (
     _as_matrix,
+    _cnv_rep,
     _copy_for_inplace_false,
     _deprecated_positional,
-    _graph,
+    _neighbors_graph,
 )
 
 from ._copy_number import copy_number
@@ -125,10 +125,10 @@ def leiden(
         kwargs["n_iterations"] = n_iterations
     if directed is not None:
         kwargs["directed"] = directed
+    if not kwargs.keys() & {"adjacency", "obsp", "use"}:
+        kwargs["use"] = _neighbors_graph(adata, neighbors_key)
     if copy:
         adata = adata.copy()
-    if not kwargs.keys() & {"adjacency", "obsp", "use"}:
-        kwargs["use"] = _graph(adata, neighbors_key)
     sc.tl.leiden(adata, out=A.obs[key_added], flavor=flavor, **kwargs)
     return adata if copy else None
 
@@ -233,7 +233,7 @@ def umap(
     `adata.obsm["X_{key_added}"]` : :class:`numpy.ndarray`
         UMAP coordinates, cells x `n_components` (default 2).
     """
-    res = sc.tl.umap(adata, use=_graph(adata, neighbors_key), out=True, **kwargs)
+    res = sc.tl.umap(adata, use=_neighbors_graph(adata, neighbors_key), out=True, **kwargs)
     if not inplace:
         return res
     adata.obsm[f"X_{key_added}"] = res
@@ -283,13 +283,7 @@ def tsne(
         :func:`infercnvpy.tl.pca` at default settings. This is set even if
         `inplace=False`.
     """
-    if f"X_{use_rep}" not in adata.obsm and use_rep == "cnv_pca":
-        pca(adata)
-        log.info("tsne: computed X_cnv_pca with default parameters, as it was not in adata.obsm")
-    if f"X_{use_rep}" not in adata.obsm:
-        raise ValueError(f"Did not find X_{use_rep} in `.obsm.keys()`. You need to compute it first.")
-    _as_matrix(adata.obsm[f"X_{use_rep}"], f"`obsm['X_{use_rep}']`")  # the "load it first" error for a lazy matrix
-    res = sc.tl.tsne(adata, use=A.obsm[f"X_{use_rep}"], out=True, **kwargs)
+    res = sc.tl.tsne(adata, use=_cnv_rep(adata, use_rep, "tsne"), out=True, **kwargs)
     if not inplace:
         return res
     adata.obsm[f"X_{key_added}"] = res

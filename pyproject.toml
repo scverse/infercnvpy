@@ -26,7 +26,7 @@ classifiers = [
 ]
 dynamic = [ "version" ]
 dependencies = [
-  "anndata>=0.13",                        # anndata.acc (scanpy 1.13 works without it, infercnvpy imports it)
+  "anndata>=0.13",                        # anndata.acc
   "leidenalg>=0.11",
   "matplotlib>=3.10",
   "numba>=0.61.2",                        # first release with numpy 2.2 and python 3.13
