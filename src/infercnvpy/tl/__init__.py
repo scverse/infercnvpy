@@ -1,3 +1,4 @@
+import inspect
 from typing import Literal
 
 import numpy as np
@@ -50,7 +51,7 @@ def copykat(*args, **kwargs):
 
 def _cnv_pca(adata: AnnData) -> None:
     """`tl.pca(adata)` without its deprecation warning."""
-    pca.__wrapped__(adata)
+    inspect.unwrap(pca)(adata)
 
 
 @_deprecated_wrapper("tl.leiden")
