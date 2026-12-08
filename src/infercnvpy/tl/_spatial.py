@@ -105,7 +105,7 @@ def spatial_regions(
     r"""Make per-cell labels spatially coherent with a Potts prior on a neighbor graph.
 
     Any categorical labels work, e.g. tumor/normal calls or CNV clusters from
-    :func:`infercnvpy.tl.leiden`. The new labels are a local minimum of the energy of a hidden
+    Leiden clustering. The new labels are a local minimum of the energy of a hidden
     Markov random field with a Potts prior,
 
     .. math::

@@ -414,7 +414,8 @@ def test_scanpy_wrappers_are_deprecated(adata_cnv_neighbors, func, replacement):
     msgs = [str(w.message) for w in record if issubclass(w.category, FutureWarning)]
     assert len(msgs) == 1, msgs
     assert "is deprecated" in msgs[0]
-    assert f"Use `{replacement}(adata, use=" in msgs[0]
+    assert f"`{replacement}(adata, use=" in msgs[0]
+    assert "instead of `infercnvpy." in msgs[0]
 
 
 def test_documented_scanpy_calls_give_the_wrappers_results(adata_oligodendroglioma):

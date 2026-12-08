@@ -13,8 +13,10 @@ __all__ = ["neighbors"]
 @deprecated(
     Deprecation(
         "0.8.0",
-        "Use `sc.pp.neighbors(adata, use=A.obsm['X_cnv_pca'], out=A.obsp['cnv_neighbors'])` "
-        "with `from anndata.acc import A`.",
+        tl._PCA_FIRST
+        + "`sc.pp.neighbors(adata, use=A.obsm['X_cnv_pca'], out=A.obsp['cnv_neighbors'])`"
+        + tl._instead("pp.neighbors")
+        + " It stores the connectivities in `obsp['cnv_neighbors']` instead of `obsp['cnv_neighbors_connectivities']`.",
     )
 )
 @_deprecated_positional("use_rep", "key_added", "inplace")

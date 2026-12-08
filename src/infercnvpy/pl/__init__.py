@@ -10,7 +10,7 @@ from ._spatial import spatial_cnv
 __all__ = ["chromosome_heatmap", "chromosome_heatmap_summary", "detectability", "spatial_cnv", "tsne", "umap"]
 
 
-@deprecated(Deprecation("0.8.0", "Use `sc.pl.embedding(adata, 'X_cnv_umap')`."))
+@deprecated(Deprecation("0.8.0", "Use `sc.pl.embedding(adata, 'X_cnv_umap')` instead of `infercnvpy.pl.umap`."))
 def umap(adata, **kwargs):
     """Plot the CNV UMAP.
 
@@ -19,7 +19,7 @@ def umap(adata, **kwargs):
     Parameters
     ----------
     adata
-        annotated data matrix with the result of :func:`infercnvpy.tl.umap` in `adata.obsm["X_cnv_umap"]`
+        annotated data matrix with the UMAP of the CNV profiles in `adata.obsm["X_cnv_umap"]`
     **kwargs
         Additional arguments passed to :func:`scanpy.pl.embedding`, e.g. `color`.
 
@@ -31,7 +31,7 @@ def umap(adata, **kwargs):
     return sc.pl.embedding(adata, "cnv_umap", **kwargs)
 
 
-@deprecated(Deprecation("0.8.0", "Use `sc.pl.embedding(adata, 'X_cnv_tsne')`."))
+@deprecated(Deprecation("0.8.0", "Use `sc.pl.embedding(adata, 'X_cnv_tsne')` instead of `infercnvpy.pl.tsne`."))
 def tsne(adata, **kwargs):
     """Plot the CNV t-SNE.
 
@@ -40,7 +40,7 @@ def tsne(adata, **kwargs):
     Parameters
     ----------
     adata
-        annotated data matrix with the result of :func:`infercnvpy.tl.tsne` in `adata.obsm["X_cnv_tsne"]`
+        annotated data matrix with the t-SNE of the CNV profiles in `adata.obsm["X_cnv_tsne"]`
     **kwargs
         Additional arguments passed to :func:`scanpy.pl.embedding`, e.g. `color`.
 

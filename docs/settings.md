@@ -17,8 +17,8 @@ At `"info"`, each infercnvpy function logs one line with its result, e.g. how ma
 A line about dropped input also names a fix, which shows when the level is more detailed than the line's own: at `"info"` for a warning, at `"debug"` for an info line.
 To set the level for infercnvpy alone, use `logging.getLogger("scverse.infercnvpy").setLevel("INFO")`.
 
-The thin wrappers around scanpy ({func}`infercnvpy.tl.pca`, {func}`~infercnvpy.tl.umap`, {func}`~infercnvpy.tl.tsne`, {func}`~infercnvpy.tl.leiden`, {func}`infercnvpy.pp.neighbors`, {func}`infercnvpy.pl.umap` and {func}`~infercnvpy.pl.tsne`) call scanpy, which logs through its own logger.
-Their messages still follow {attr}`scanpy.settings.verbosity <scanpy.settings.verbosity>`, so set both until scanpy moves to the shared logger:
+The scanpy functions that cluster and embed the CNV profiles (see the tutorials) log through scanpy's own logger.
+Their messages follow {attr}`scanpy.settings.verbosity <scanpy.settings.verbosity>`, so set both until scanpy moves to the shared logger:
 
 ```python
 import scanpy as sc

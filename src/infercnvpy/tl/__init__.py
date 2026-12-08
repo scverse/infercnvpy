@@ -58,17 +58,23 @@ def _cnv_pca(adata: AnnData) -> None:
         raise KeyError("X_cnv is not in adata.obsm. Did you run `tl.infercnv`?")
     _as_matrix(adata.obsm["X_cnv"], "`obsm['X_cnv']`")  # a lazy matrix raises the "load it first" error
     sc.pp.pca(adata, use=A.obsm["X_cnv"], out=A.obsm["X_cnv_pca"], zero_center=False, svd_solver="arpack")
+    del adata.uns["X_cnv_pca"]  # the wrappers stored only the coordinates
 
 
-#: `from anndata.acc import A`, to append to the deprecation messages
-_IMPORT = " with `from anndata.acc import A`."
+#: Appended to the deprecation messages: what they replace, and where `A` comes from.
+def _instead(func: str) -> str:
+    return f" instead of `infercnvpy.{func}`, with `from anndata.acc import A`."
+
+
+#: The scanpy call of the PCA, for the functions that computed it when it was missing.
+_PCA_FIRST = "After `sc.pp.pca(adata, use=A.obsm['X_cnv'], out=A.obsm['X_cnv_pca'], zero_center=False, svd_solver='arpack')`, use "
 
 
 @deprecated(
     Deprecation(
         "0.8.0",
         "Use `sc.tl.leiden(adata, use=A.obsp['cnv_neighbors'], out=A.obs['cnv_leiden'], flavor='igraph', "
-        "n_iterations=2, directed=False)`" + _IMPORT,
+        "n_iterations=2, directed=False)`" + _instead("tl.leiden"),
     )
 )
 @_deprecated_positional("neighbors_key", "key_added", "inplace")
@@ -160,7 +166,7 @@ def leiden(
     Deprecation(
         "0.8.0",
         "Use `sc.pp.pca(adata, use=A.obsm['X_cnv'], out=A.obsm['X_cnv_pca'], zero_center=False, "
-        "svd_solver='arpack')`" + _IMPORT,
+        "svd_solver='arpack')`" + _instead("tl.pca"),
     )
 )
 @_deprecated_positional("svd_solver", "zero_center", "inplace", "use_rep", "key_added")
@@ -224,7 +230,9 @@ def pca(
 
 
 @deprecated(
-    Deprecation("0.8.0", "Use `sc.tl.umap(adata, use=A.obsp['cnv_neighbors'], out=A.obsm['X_cnv_umap'])`" + _IMPORT)
+    Deprecation(
+        "0.8.0", "Use `sc.tl.umap(adata, use=A.obsp['cnv_neighbors'], out=A.obsm['X_cnv_umap'])`" + _instead("tl.umap")
+    )
 )
 @_deprecated_positional("neighbors_key", "key_added", "inplace")
 def umap(
@@ -276,7 +284,10 @@ def umap(
 
 
 @deprecated(
-    Deprecation("0.8.0", "Use `sc.tl.tsne(adata, use=A.obsm['X_cnv_pca'], out=A.obsm['X_cnv_tsne'])`" + _IMPORT)
+    Deprecation(
+        "0.8.0",
+        _PCA_FIRST + "`sc.tl.tsne(adata, use=A.obsm['X_cnv_pca'], out=A.obsm['X_cnv_tsne'])`" + _instead("tl.tsne"),
+    )
 )
 @_deprecated_positional("use_rep", "key_added", "inplace")
 def tsne(

@@ -26,7 +26,7 @@ classifiers = [
 ]
 dynamic = [ "version" ]
 dependencies = [
-  "anndata>=0.12",
+  "anndata>=0.12.14",                    # anndata.acc, as scanpy 1.13
   "leidenalg>=0.11",
   "matplotlib>=3.10",
   "numba>=0.61.2",                        # first release with numpy 2.2 and python 3.13
@@ -187,7 +187,7 @@ filterwarnings = [
   # a prange loop numba could not parallelise
   "error::numba.core.errors.NumbaPerformanceWarning",
   # the scanpy wrappers, deprecated in 0.8.0; test_scanpy_wrappers_are_deprecated checks the warnings
-  "ignore:The function (neighbors|pca|leiden|umap|tsne) is deprecated:FutureWarning",
+  "ignore:The function \\w+ is deprecated.* instead of `infercnvpy\\.:FutureWarning",
 ]
 markers = [
   "internet: tests which rely on internet resources (enable with `--internet-tests`)",

@@ -119,6 +119,8 @@ A backed AnnData keeps `obsm` and `obsp` in memory, so on a backed AnnData only 
 {func}`infercnvpy.tl.detectability` need it loaded. The deprecated wrappers of scanpy functions
 ({func}`infercnvpy.tl.pca`, {func}`infercnvpy.pp.neighbors`, {func}`infercnvpy.tl.leiden`, {func}`infercnvpy.tl.umap`,
 {func}`infercnvpy.tl.tsne`, {func}`infercnvpy.pl.umap` and {func}`infercnvpy.pl.tsne`) also need their input in memory.
+Load `adata.obsm["X_cnv"]` with `.compute()` before you cluster and embed the CNV profiles with the scanpy functions
+as well, because the PCA of scanpy needs the dask-ml package for a dask array.
 
 Load the input before you call these functions:
 
