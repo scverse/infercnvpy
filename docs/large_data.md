@@ -120,14 +120,14 @@ A backed AnnData keeps `obsm` and `obsp` in memory, so on a backed AnnData only 
 ({func}`infercnvpy.tl.pca`, {func}`infercnvpy.pp.neighbors`, {func}`infercnvpy.tl.leiden`, {func}`infercnvpy.tl.umap`,
 {func}`infercnvpy.tl.tsne`, {func}`infercnvpy.pl.umap` and {func}`infercnvpy.pl.tsne`) also need their input in memory.
 Load `adata.obsm["X_cnv"]` with `.compute()` before you cluster and embed the CNV profiles with the scanpy functions
-as well, and load a stored graph (`adata.obsp`) before the scanpy functions read it.
+as well. Load a stored graph (`adata.obsp`) before the scanpy functions read it.
 
 Load the input before you call these functions:
 
 ```python
 adata.obsm["X_cnv"] = adata.obsm["X_cnv"].compute()  # a dask array
 adata.X = adata.X.compute()  # a dask expression matrix, or the same for the layer you pass
-adata.obsp["cnv_neighbors"] = adata.obsp["cnv_neighbors"].compute()  # a graph from read_lazy
+adata.obsp["cnv_neighbors"] = adata.obsp["cnv_neighbors"].compute()  # a graph from read_lazy ("cnv_neighbors_connectivities" from 0.7)
 adata = adata.to_memory()  # an AnnData from read_lazy or a backed file, including adata.X
 ```
 

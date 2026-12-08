@@ -81,7 +81,7 @@ _LEIDEN_HINT = (
 def _deprecated_wrapper(func: str, *, pca_first: bool = False, note: str = "") -> deprecated:
     """Deprecate the wrapper `infercnvpy.{func}` in favor of its scanpy call."""
     use = f"After `{_SCANPY_CALLS['tl.pca']}`, use" if pca_first else "Use"
-    if "A.obsp['cnv_neighbors']" in _SCANPY_CALLS[func]:
+    if "use=A.obsp['cnv_neighbors']" in _SCANPY_CALLS[func]:
         note = _OLD_GRAPH + note
     msg = f"{use} `{_SCANPY_CALLS[func]}` instead of `infercnvpy.{func}`, with `from anndata.acc import A`.{note}"
     if "A." not in _SCANPY_CALLS[func]:

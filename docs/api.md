@@ -150,7 +150,7 @@ e.g. `obsp["spatial_connectivities"]` from {func}`squidpy.gr.spatial_neighbors_k
 
 ## Deprecated
 
-These functions are thin wrappers of scanpy functions. Since scanpy 1.13, the scanpy functions read the CNV profiles
+The functions below are thin wrappers of scanpy functions. Since scanpy 1.13, the scanpy functions read the CNV profiles
 and store their results under separate keys with `use` and `out`. The tutorials and the deprecation note of each
 function show the scanpy calls.
 
