@@ -61,8 +61,8 @@ def _cnv_pca(adata: AnnData) -> None:
     del adata.uns["X_cnv_pca"]  # the wrappers stored only the coordinates
 
 
-#: Appended to the deprecation messages: what they replace, and where `A` comes from.
 def _instead(func: str) -> str:
+    """The end of a deprecation message: what it replaces, and where `A` comes from."""
     return f" instead of `infercnvpy.{func}`, with `from anndata.acc import A`."
 
 

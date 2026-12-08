@@ -30,9 +30,6 @@ For consistency, the infercnvpy API tries to follow the {doc}`scanpy API <scanpy
 Tools add an interpretable annotation to the {class}`~anndata.AnnData` object,
 which usually can be visualized by a corresponding plotting function.
 
-However, while the scanpy tools operate on transcriptomics data,
-the infercnvpy equivalents operate on CNV data.
-
 ```{eval-rst}
 .. module:: infercnvpy.tl
 .. currentmodule:: infercnvpy

@@ -67,7 +67,10 @@ def _graph_key(adata, neighbors_key: str) -> str:
     """The key in `adata.obsp` of the connectivities that `pp.neighbors(key_added=neighbors_key)` stored."""
     key = str(adata.uns.get(neighbors_key, {}).get("connectivities_key", f"{neighbors_key}_connectivities"))
     if key not in adata.obsp:
-        raise KeyError(f"No neighborhood graph `obsp[{key!r}]`. Run `pp.neighbors(key_added={neighbors_key!r})` first.")
+        raise KeyError(
+            f"No neighborhood graph `obsp[{key!r}]`. Compute it first, e.g. with "
+            "`sc.pp.neighbors(adata, use=A.obsm['X_cnv_pca'], out=A.obsp['cnv_neighbors'])` (`from anndata.acc import A`)."
+        )
     return key
 
 
