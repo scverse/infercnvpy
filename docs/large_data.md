@@ -110,29 +110,21 @@ and {func}`infercnvpy.io.genomic_position_from_gtf` give the same result as in m
 
 The other functions raise an error unless their input is in memory:
 
-- the CNV matrix `adata.obsm["X_cnv"]` for {func}`infercnvpy.tl.ithcna`, {func}`infercnvpy.pl.spatial_cnv`,
-  {func}`infercnvpy.tl.pca` and the heatmaps with `mode="legacy"`,
-- the representation that {func}`infercnvpy.pp.neighbors` and {func}`infercnvpy.tl.tsne` read (`use_rep`, by default
-  the PCA `adata.obsm["X_cnv_pca"]`), and the CNV matrix when they compute the PCA,
+- the CNV matrix `adata.obsm["X_cnv"]` for {func}`infercnvpy.tl.ithcna`, {func}`infercnvpy.pl.spatial_cnv` and the
+  heatmaps with `mode="legacy"`,
 - the expression matrix (`adata.X`, or the layer you pass) for {func}`infercnvpy.tl.ithgex`, and the raw counts
-  (`adata.X`, or the layer you pass) for {func}`infercnvpy.tl.detectability`,
-- the neighborhood graph of {func}`infercnvpy.pp.neighbors` (in `adata.obsp`) for {func}`infercnvpy.tl.umap` and
-  {func}`infercnvpy.tl.leiden`,
-- the whole AnnData for {func}`infercnvpy.pl.umap` and {func}`infercnvpy.pl.tsne` on an AnnData from
-  {func}`anndata.experimental.read_lazy`,
-- the whole AnnData for {func}`infercnvpy.tl.umap` and {func}`infercnvpy.tl.tsne` on a backed AnnData, because scanpy
-  can't copy a backed AnnData.
+  (`adata.X`, or the layer you pass) for {func}`infercnvpy.tl.detectability`.
 
-A backed AnnData keeps `obsm` and `obsp` in memory, so on a backed AnnData only {func}`infercnvpy.tl.ithgex`,
-{func}`infercnvpy.tl.detectability`, {func}`infercnvpy.tl.umap` and {func}`infercnvpy.tl.tsne` need it loaded.
+A backed AnnData keeps `obsm` and `obsp` in memory, so on a backed AnnData only {func}`infercnvpy.tl.ithgex` and
+{func}`infercnvpy.tl.detectability` need it loaded. The deprecated wrappers of scanpy functions
+({func}`infercnvpy.tl.pca`, {func}`infercnvpy.pp.neighbors`, {func}`infercnvpy.tl.leiden`, {func}`infercnvpy.tl.umap`,
+{func}`infercnvpy.tl.tsne`, {func}`infercnvpy.pl.umap` and {func}`infercnvpy.pl.tsne`) also need their input in memory.
 
 Load the input before you call these functions:
 
 ```python
 adata.obsm["X_cnv"] = adata.obsm["X_cnv"].compute()  # a dask array
 adata.X = adata.X.compute()  # a dask expression matrix, or the same for the layer you pass
-graph = "cnv_neighbors_connectivities"  # the key of the graph that the error names
-adata.obsp[graph] = adata.obsp[graph].compute()
 adata = adata.to_memory()  # an AnnData from read_lazy or a backed file, including adata.X
 ```
 
