@@ -1,4 +1,3 @@
-import inspect
 from typing import Literal
 
 import numpy as np
@@ -9,8 +8,9 @@ from anndata.acc import A
 from infercnvpy._logging import log
 from infercnvpy._util import (
     _as_matrix,
-    _deprecated_wrapper,
-    _graph_key,
+    _copy_for_inplace_false,
+    _deprecated_positional,
+    _graph,
 )
 
 from ._copy_number import copy_number
@@ -49,12 +49,7 @@ def copykat(*args, **kwargs):
     )
 
 
-def _cnv_pca(adata: AnnData) -> None:
-    """`tl.pca(adata)` without its deprecation warning."""
-    inspect.unwrap(pca)(adata)
-
-
-@_deprecated_wrapper("tl.leiden")
+@_deprecated_positional("neighbors_key", "key_added", "inplace")
 def leiden(
     adata: AnnData,
     *,
@@ -76,7 +71,14 @@ def leiden(
     .. versionchanged:: 0.7.0
         The default implementation changed from `leidenalg` to `igraph`, with
         `n_iterations=2` and `directed=False`, ahead of the same change in scanpy.
-        Cluster labels differ from earlier versions.
+        Cluster labels differ from earlier versions. New argument `copy` to get a modified
+        copy of adata. All arguments after `adata` are keyword-only; passing them positionally,
+        as in 0.6, still works with a :class:`FutureWarning` until 0.8.0.
+
+    .. deprecated:: 0.7.0
+        `inplace=False` returns a modified copy of adata, with a :class:`FutureWarning`. From 0.8.0, it
+        will return the cluster labels without changing adata, as the other functions of infercnvpy
+        return their results. Use `copy=True` for a modified copy.
 
     Parameters
     ----------
@@ -87,7 +89,7 @@ def leiden(
     key_added
         Key under which the cluster labels are stored in `adata.obs`.
     inplace
-        If `False`, return a modified copy of adata, as `copy=True`.
+        If `True`, store the result in adata. `False` is deprecated, see above.
     flavor
         Leiden implementation, see :func:`scanpy.tl.leiden`. Default: `"igraph"`, or
         `"leidenalg"` when `partition_type` is passed, which only leidenalg supports.
@@ -113,7 +115,7 @@ def leiden(
     `adata.uns[key_added]["params"]` : :class:`dict`
         Parameters of the clustering, as recorded by :func:`scanpy.tl.leiden`.
     """
-    copy = copy or not inplace
+    copy = _copy_for_inplace_false("leiden", inplace, copy, future="the cluster labels as a categorical Series")
     if flavor is None:
         flavor = "leidenalg" if "partition_type" in kwargs else "igraph"
     if flavor == "igraph":
@@ -126,12 +128,12 @@ def leiden(
     if copy:
         adata = adata.copy()
     if not kwargs.keys() & {"adjacency", "obsp", "use"}:
-        kwargs["use"] = A.obsp[_graph_key(adata, neighbors_key)]
+        kwargs["use"] = _graph(adata, neighbors_key)
     sc.tl.leiden(adata, out=A.obs[key_added], flavor=flavor, **kwargs)
     return adata if copy else None
 
 
-@_deprecated_wrapper("tl.pca")
+@_deprecated_positional("svd_solver", "zero_center", "inplace", "use_rep", "key_added")
 def pca(
     adata: AnnData,
     *,
@@ -145,6 +147,10 @@ def pca(
     """Compute the PCA on the result of :func:`infercnvpy.tl.infercnv`.
 
     Thin wrapper around :func:`scanpy.pp.pca`.
+
+    .. versionchanged:: 0.7.0
+        All arguments after `adata` are keyword-only. Passing them positionally, as in 0.6,
+        still works with a :class:`FutureWarning` until 0.8.0.
 
     Parameters
     ----------
@@ -187,7 +193,7 @@ def pca(
     return pca_res
 
 
-@_deprecated_wrapper("tl.umap")
+@_deprecated_positional("neighbors_key", "key_added", "inplace")
 def umap(
     adata: AnnData,
     *,
@@ -199,6 +205,10 @@ def umap(
     """Compute the UMAP on the result of :func:`infercnvpy.tl.infercnv`.
 
     Thin wrapper around :func:`scanpy.tl.umap`
+
+    .. versionchanged:: 0.7.0
+        All arguments after `adata` are keyword-only. Passing them positionally, as in 0.6,
+        still works with a :class:`FutureWarning` until 0.8.0.
 
     Parameters
     ----------
@@ -223,13 +233,13 @@ def umap(
     `adata.obsm["X_{key_added}"]` : :class:`numpy.ndarray`
         UMAP coordinates, cells x `n_components` (default 2).
     """
-    res = sc.tl.umap(adata, use=A.obsp[_graph_key(adata, neighbors_key)], out=True, **kwargs)
+    res = sc.tl.umap(adata, use=_graph(adata, neighbors_key), out=True, **kwargs)
     if not inplace:
         return res
     adata.obsm[f"X_{key_added}"] = res
 
 
-@_deprecated_wrapper("tl.tsne", pca_first=True)
+@_deprecated_positional("use_rep", "key_added", "inplace")
 def tsne(
     adata: AnnData,
     *,
@@ -241,6 +251,10 @@ def tsne(
     """Compute the t-SNE on the result of :func:`infercnvpy.tl.infercnv`.
 
     Thin wrapper around :func:`scanpy.tl.tsne`
+
+    .. versionchanged:: 0.7.0
+        All arguments after `adata` are keyword-only. Passing them positionally, as in 0.6,
+        still works with a :class:`FutureWarning` until 0.8.0.
 
     Parameters
     ----------
@@ -270,7 +284,7 @@ def tsne(
         `inplace=False`.
     """
     if f"X_{use_rep}" not in adata.obsm and use_rep == "cnv_pca":
-        _cnv_pca(adata)
+        pca(adata)
         log.info("tsne: computed X_cnv_pca with default parameters, as it was not in adata.obsm")
     if f"X_{use_rep}" not in adata.obsm:
         raise ValueError(f"Did not find X_{use_rep} in `.obsm.keys()`. You need to compute it first.")

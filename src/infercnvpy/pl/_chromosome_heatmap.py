@@ -22,7 +22,7 @@ from mpl_toolkits.axes_grid1.axes_size import Fixed
 
 from infercnvpy._logging import SKIP_OWN_FRAMES
 from infercnvpy._numba import n_kernel_chunks, numba_threads
-from infercnvpy._util import _LEIDEN_HINT, _as_df, _as_list, _as_matrix, _is_backed, _is_dask, _obs_column, _splice_doc
+from infercnvpy._util import _as_df, _as_list, _as_matrix, _is_backed, _is_dask, _obs_column, _splice_doc
 from infercnvpy.pl._chromosome_heatmap_legacy import legacy_heatmap, legacy_summary, two_slope_norm
 from infercnvpy.pl._heatmap_kernels import ColumnRanges, Gram, binned_sums, pixel_rows, sampled_rows
 from infercnvpy.tl._copy_number import _top_eigenvectors
@@ -55,7 +55,7 @@ _HEATMAP_DOC = {
         groupby
             group the cells by a categorical variable from adata.obs. It usually makes
             sense to either group by unsupervised clustering obtained from
-            Leiden (`"cnv_leiden"`, the default, see the tutorials) or a cell-type label.
+            :func:`infercnvpy.tl.leiden` (the default) or a cell-type label.
         use_rep
             Key under which the result from :func:`infercnvpy.tl.infercnv` are stored. With `mode="fast"`,
             `adata.obsm[f"X_{use_rep}"]` can also be a dask array or a backed matrix, which is read block by block.
@@ -323,7 +323,7 @@ def _use_legacy(func: str, adata: AnnData, groupby: str, use_rep: str, mode: str
         raise ValueError(f"`mode` must be 'fast' or 'legacy', got {mode!r}.")
     if groupby not in adata.obs.columns:
         if groupby == "cnv_leiden":
-            raise ValueError(f"'cnv_leiden' is not in `adata.obs`. {_LEIDEN_HINT}")
+            raise ValueError("'cnv_leiden' is not in `adata.obs`. Did you run `tl.leiden()`?")
         raise ValueError(f"{groupby!r} is not in `adata.obs`.")
     if mode == "legacy":
         return True

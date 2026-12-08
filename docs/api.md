@@ -25,10 +25,26 @@ For consistency, the infercnvpy API tries to follow the {doc}`scanpy API <scanpy
     io.read_scevan
 ```
 
+## Preprocessing: `pp`
+
+```{eval-rst}
+.. module:: infercnvpy.pp
+.. currentmodule:: infercnvpy
+
+.. autosummary::
+    :toctree: generated
+
+    pp.neighbors
+```
+
 ## Tools: `tl`
 
 Tools add an interpretable annotation to the {class}`~anndata.AnnData` object,
 which usually can be visualized by a corresponding plotting function.
+
+The tools for embeddings and clustering mirror the scanpy API.
+However, while the scanpy tools operate on transcriptomics data,
+the infercnvpy equivalents operate on CNV data.
 
 ```{eval-rst}
 .. module:: infercnvpy.tl
@@ -60,7 +76,7 @@ Which function to use:
   {doc}`Xenium tutorial <notebooks/spatial_xenium>`.
 
 `tl.infercnv` and `tl.copy_number` write their profiles to `adata.obsm` and `adata.uns` in the same layout, so the
-plots, scores and spatial tools below accept the output of either (`use_rep="cnv"` or
+plots, scores, embeddings and spatial tools below accept the output of either (`use_rep="cnv"` or
 `use_rep="copy_number"`).
 
 ### CNV scores
@@ -99,6 +115,26 @@ e.g. `obsp["spatial_connectivities"]` from {func}`squidpy.gr.spatial_neighbors_k
     tl.spatial_regions
 ```
 
+### Embeddings
+
+```{eval-rst}
+.. autosummary::
+    :toctree: generated
+
+    tl.pca
+    tl.umap
+    tl.tsne
+```
+
+### Clustering
+
+```{eval-rst}
+.. autosummary::
+    :toctree: generated
+
+    tl.leiden
+```
+
 ## Plotting: `pl`
 
 ```{eval-rst}
@@ -134,6 +170,16 @@ e.g. `obsp["spatial_connectivities"]` from {func}`squidpy.gr.spatial_neighbors_k
     pl.spatial_cnv
 ```
 
+### Embeddings
+
+```{eval-rst}
+.. autosummary::
+    :toctree: generated
+
+    pl.umap
+    pl.tsne
+```
+
 ## Datasets: `datasets`
 
 ```{eval-rst}
@@ -146,26 +192,4 @@ e.g. `obsp["spatial_connectivities"]` from {func}`squidpy.gr.spatial_neighbors_k
     datasets.maynard2020_3k
     datasets.oligodendroglioma
     datasets.wu2026_atera_breast
-```
-
-## Deprecated
-
-The functions below are thin wrappers of scanpy functions. Since scanpy 1.13, the scanpy functions read the CNV profiles
-and store their results under separate keys with `use` and `out`. The tutorials and the deprecation note of each
-function show the scanpy calls.
-
-```{eval-rst}
-.. module:: infercnvpy.pp
-.. currentmodule:: infercnvpy
-
-.. autosummary::
-    :toctree: generated
-
-    pp.neighbors
-    tl.pca
-    tl.leiden
-    tl.umap
-    tl.tsne
-    pl.umap
-    pl.tsne
 ```

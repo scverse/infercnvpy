@@ -11,7 +11,6 @@ from anndata import AnnData
 from infercnvpy._logging import SKIP_OWN_FRAMES, log, log_result
 from infercnvpy._numba import numba_threads
 from infercnvpy._util import (
-    _LEIDEN_HINT,
     _as_matrix,
     _choose_mtx_rep,
     _deprecated_positional,
@@ -53,7 +52,7 @@ def cnv_score(
         annotated data matrix
     groupby
         Key under which the clustering is stored in adata.obs. Usually
-        the Leiden clusters of the CNV profiles (see the tutorials), but could also be
+        the result of :func:`infercnvpy.tl.leiden`, but could also be
         other grouping information, e.g. sample or patient information.
     use_rep
         Key under which the result of :func:`infercnvpy.tl.infercnv` is stored
@@ -87,7 +86,7 @@ def cnv_score(
         groupby = obs_key
 
     if groupby not in adata.obs.columns and groupby == "cnv_leiden":
-        raise ValueError(f"`cnv_leiden` not found in `adata.obs`. {_LEIDEN_HINT}")
+        raise ValueError("`cnv_leiden` not found in `adata.obs`. Did you run `tl.leiden`?")
     X = _as_matrix(adata.obsm[f"X_{use_rep}"], f"`obsm['X_{use_rep}']`", lazy=True)
     groups = _obs_column(adata, groupby)
     if _is_dask(X) or _is_backed(X):

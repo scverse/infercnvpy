@@ -186,8 +186,6 @@ addopts = [
 filterwarnings = [
   # a prange loop numba could not parallelise
   "error::numba.core.errors.NumbaPerformanceWarning",
-  # the scanpy wrappers, deprecated in 0.8.0; test_scanpy_wrappers_are_deprecated checks the warnings
-  "ignore:The function \\w+ is deprecated.* instead of `infercnvpy\\.:FutureWarning",
 ]
 markers = [
   "internet: tests which rely on internet resources (enable with `--internet-tests`)",
