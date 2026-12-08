@@ -3,6 +3,8 @@ from typing import Literal
 import numpy as np
 import scanpy as sc
 from anndata import AnnData
+from anndata.acc import A
+from scverse_misc import Deprecation, deprecated
 
 from infercnvpy._logging import log
 from infercnvpy._util import (
@@ -11,6 +13,7 @@ from infercnvpy._util import (
     _check_graph_in_memory,
     _copy_for_inplace_false,
     _deprecated_positional,
+    _graph_key,
 )
 
 from ._copy_number import copy_number
@@ -49,6 +52,25 @@ def copykat(*args, **kwargs):
     )
 
 
+def _cnv_pca(adata: AnnData) -> None:
+    """`adata.obsm["X_cnv_pca"]`, the PCA of `X_cnv` at the defaults of the deprecated `tl.pca`."""
+    if "X_cnv" not in adata.obsm:
+        raise KeyError("X_cnv is not in adata.obsm. Did you run `tl.infercnv`?")
+    _as_matrix(adata.obsm["X_cnv"], "`obsm['X_cnv']`")  # a lazy matrix raises the "load it first" error
+    sc.pp.pca(adata, use=A.obsm["X_cnv"], out=A.obsm["X_cnv_pca"], zero_center=False, svd_solver="arpack")
+
+
+#: `from anndata.acc import A`, to append to the deprecation messages
+_IMPORT = " with `from anndata.acc import A`."
+
+
+@deprecated(
+    Deprecation(
+        "0.8.0",
+        "Use `sc.tl.leiden(adata, use=A.obsp['cnv_neighbors'], out=A.obs['cnv_leiden'], flavor='igraph', "
+        "n_iterations=2, directed=False)`" + _IMPORT,
+    )
+)
 @_deprecated_positional("neighbors_key", "key_added", "inplace")
 def leiden(
     adata: AnnData,
@@ -125,18 +147,22 @@ def leiden(
         kwargs["n_iterations"] = n_iterations
     if directed is not None:
         kwargs["directed"] = directed
+    if copy:
+        adata = adata.copy()
     if "adjacency" not in kwargs:
         _check_graph_in_memory(adata, neighbors_key)
-    return sc.tl.leiden(
-        adata,
-        neighbors_key=neighbors_key,
-        key_added=key_added,
-        copy=copy,
-        flavor=flavor,
-        **kwargs,
+        kwargs["use"] = A.obsp[_graph_key(adata, neighbors_key)]
+    sc.tl.leiden(adata, out=A.obs[key_added], flavor=flavor, **kwargs)
+    return adata if copy else None
+
+
+@deprecated(
+    Deprecation(
+        "0.8.0",
+        "Use `sc.pp.pca(adata, use=A.obsm['X_cnv'], out=A.obsm['X_cnv_pca'], zero_center=False, "
+        "svd_solver='arpack')`" + _IMPORT,
     )
-
-
+)
 @_deprecated_positional("svd_solver", "zero_center", "inplace", "use_rep", "key_added")
 def pca(
     adata: AnnData,
@@ -197,6 +223,9 @@ def pca(
     return pca_res
 
 
+@deprecated(
+    Deprecation("0.8.0", "Use `sc.tl.umap(adata, use=A.obsp['cnv_neighbors'], out=A.obsm['X_cnv_umap'])`" + _IMPORT)
+)
 @_deprecated_positional("neighbors_key", "key_added", "inplace")
 def umap(
     adata: AnnData,
@@ -237,16 +266,18 @@ def umap(
     `adata.obsm["X_{key_added}"]` : :class:`numpy.ndarray`
         UMAP coordinates, cells x `n_components` (default 2).
     """
-    _check_adata_in_memory(adata, backed=True)  # scanpy can't copy a backed AnnData
+    _check_adata_in_memory(adata, backed=True)
     _check_graph_in_memory(adata, neighbors_key)
-    tmp_adata = sc.tl.umap(adata, neighbors_key=neighbors_key, copy=True, **kwargs)
-
+    res = sc.tl.umap(adata, use=A.obsp[_graph_key(adata, neighbors_key)], out=True, **kwargs)
     if inplace:
-        adata.obsm[f"X_{key_added}"] = tmp_adata.obsm["X_umap"]
+        adata.obsm[f"X_{key_added}"] = res
         return None
-    return tmp_adata.obsm["X_umap"]
+    return res
 
 
+@deprecated(
+    Deprecation("0.8.0", "Use `sc.tl.tsne(adata, use=A.obsm['X_cnv_pca'], out=A.obsm['X_cnv_tsne'])`" + _IMPORT)
+)
 @_deprecated_positional("use_rep", "key_added", "inplace")
 def tsne(
     adata: AnnData,
@@ -291,15 +322,14 @@ def tsne(
         :func:`infercnvpy.tl.pca` at default settings. This is set even if
         `inplace=False`.
     """
-    _check_adata_in_memory(adata, backed=True)  # scanpy can't copy a backed AnnData
+    _check_adata_in_memory(adata, backed=True)
     if f"X_{use_rep}" not in adata.obsm and use_rep == "cnv_pca":
-        pca(adata)
+        _cnv_pca(adata)
         log.info("tsne: computed X_cnv_pca with default parameters, as it was not in adata.obsm")
     if f"X_{use_rep}" in adata.obsm:  # a lazy matrix raises the "load it first" error, not one from scanpy
         _as_matrix(adata.obsm[f"X_{use_rep}"], f"`obsm['X_{use_rep}']`")
-    tmp_adata = sc.tl.tsne(adata, use_rep=f"X_{use_rep}", copy=True, **kwargs)
-
+    res = sc.tl.tsne(adata, use=A.obsm[f"X_{use_rep}"], out=True, **kwargs)
     if inplace:
-        adata.obsm[f"X_{key_added}"] = tmp_adata.obsm["X_tsne"]
+        adata.obsm[f"X_{key_added}"] = res
         return None
-    return tmp_adata.obsm["X_tsne"]
+    return res

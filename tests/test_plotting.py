@@ -138,7 +138,7 @@ def test_dendrogram_from_mean_profiles(adata_small):
     tmp = AnnData(adata_small.obsm["X_cnv"].toarray(), obs=adata_small.obs)
     tmp = tmp[tmp.obs["group"].notna()].copy()
     tmp.obs["group"] = tmp.obs["group"].cat.remove_unused_categories()
-    expected = sc.tl.dendrogram(tmp, "group", var_names=tmp.var_names, inplace=False)["categories_ordered"]
+    expected = sc.tl.dendrogram(tmp, "group", var_names=tmp.var_names, out=True)["categories_ordered"]
     assert [t.get_text() for t in axes["groupby_ax"].get_yticklabels()] == expected
     # legacy clusters the group means in the order of their names, which can flip branches
     tmp.obsm["X_cnv"], tmp.uns["cnv"] = tmp.X, adata_small.uns["cnv"]
@@ -189,7 +189,7 @@ def test_dendrogram_is_stored_and_reused(plot, monkeypatch):
         np.random.default_rng(0).normal(size=(8, 3)),
         obs=pd.DataFrame({"g": adata.obs["g"].cat.categories.astype("category")}),
     )
-    assert set(stored) == set(sc.tl.dendrogram(tmp, "g", inplace=False))
+    assert set(stored) == set(sc.tl.dendrogram(tmp, "g", out=True))
     assert stored["groupby"] == ["g"]
     assert stored["categories_ordered"] == order
 

@@ -34,7 +34,7 @@ dependencies = [
   "pandas>=2.3",
   "pooch>=1.8",
   "pycairo>=1.20; sys_platform=='win32'",
-  "scanpy>=1.11,<1.13",
+  "scanpy>=1.13",
   "scipy>=1.15",
   # the shared `scverse` logger and the example dataset registry
   "scverse-misc[datasets]>=0.1.8",
@@ -186,6 +186,8 @@ addopts = [
 filterwarnings = [
   # a prange loop numba could not parallelise
   "error::numba.core.errors.NumbaPerformanceWarning",
+  # the scanpy wrappers, deprecated in 0.8.0; test_scanpy_wrappers_are_deprecated checks the warnings
+  "ignore:The function (neighbors|pca|leiden|umap|tsne) is deprecated:FutureWarning",
 ]
 markers = [
   "internet: tests which rely on internet resources (enable with `--internet-tests`)",

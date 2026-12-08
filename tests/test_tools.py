@@ -7,6 +7,7 @@ import pandas as pd
 import pytest
 import scanpy as sc
 import scipy.sparse as sp
+from anndata.acc import A
 
 import infercnvpy as cnv
 from infercnvpy.tl._infercnv import _get_reference
@@ -108,7 +109,7 @@ def test_infercnv_records_params(adata_full_mock, tmp_path):
     # a disabled step is recorded as None, and params round-trip through h5ad
     cnv.tl.infercnv(adata_full_mock, reference_key="sample", reference_cat="sample1", dynamic_threshold=None)
     adata_full_mock.write_h5ad(tmp_path / "cnv.h5ad")
-    assert sc.read_h5ad(tmp_path / "cnv.h5ad").uns["cnv"]["params"]["dynamic_threshold"] is None
+    assert sc.io.read_h5ad(tmp_path / "cnv.h5ad").uns["cnv"]["params"]["dynamic_threshold"] is None
 
 
 def test_infercnv_params_of_list_likes_are_writable(adata_full_mock, tmp_path):
@@ -121,7 +122,7 @@ def test_infercnv_params_of_list_likes_are_writable(adata_full_mock, tmp_path):
     assert params["exclude_chromosomes"] == ["chrX", "chrY"]
     adata_full_mock.write_h5ad(tmp_path / "cnv.h5ad")
     adata_full_mock.write_zarr(tmp_path / "cnv.zarr")
-    assert list(sc.read_h5ad(tmp_path / "cnv.h5ad").uns["cnv"]["params"]["exclude_chromosomes"]) == ["chrX", "chrY"]
+    assert list(sc.io.read_h5ad(tmp_path / "cnv.h5ad").uns["cnv"]["params"]["exclude_chromosomes"]) == ["chrX", "chrY"]
 
 
 def test_infercnv_no_chr_prefix(adata_full_mock):
@@ -281,7 +282,12 @@ def test_leiden_no_flavor_warning(adata_cnv_neighbors):
     with warnings.catch_warnings(record=True) as record:
         warnings.simplefilter("always")
         cnv.tl.leiden(adata_cnv_neighbors)
-    assert not [w for w in record if issubclass(w.category, FutureWarning) or "leiden" in str(w.message)]
+    own = "The function leiden is deprecated"  # tested in test_scanpy_wrappers_are_deprecated
+    assert not [
+        w
+        for w in record
+        if (issubclass(w.category, FutureWarning) or "leiden" in str(w.message)) and not str(w.message).startswith(own)
+    ]
     assert adata_cnv_neighbors.obs["cnv_leiden"].nunique() > 1
 
 
@@ -308,8 +314,8 @@ def test_layer_parameter(adata_oligodendroglioma):
 
     # create lognorm layer but leave X unchanged
     adata_oligodendroglioma.layers["LogNormalize"] = adata_oligodendroglioma.X.copy()
-    sc.pp.normalize_total(adata_oligodendroglioma, layer="LogNormalize", target_sum=1e4)
-    sc.pp.log1p(adata_oligodendroglioma, layer="LogNormalize")
+    sc.pp.normalize_total(adata_oligodendroglioma, use=A.layers["LogNormalize"], target_sum=1e4)
+    sc.pp.log1p(adata_oligodendroglioma, use=A.layers["LogNormalize"])
 
     # copy to test if results change with layer option
     adata_oligodendroglioma2 = adata_oligodendroglioma.copy()
@@ -386,3 +392,56 @@ def test_float16_input(run):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         run(adata)
+
+
+@pytest.mark.parametrize(
+    ("func", "replacement"),
+    [
+        (cnv.pp.neighbors, "sc.pp.neighbors"),
+        (cnv.tl.pca, "sc.pp.pca"),
+        (cnv.tl.leiden, "sc.tl.leiden"),
+        (cnv.tl.umap, "sc.tl.umap"),
+        (cnv.tl.tsne, "sc.tl.tsne"),
+    ],
+)
+def test_scanpy_wrappers_are_deprecated(adata_cnv_neighbors, func, replacement):
+    """Each wrapper warns once, names the scanpy call, and doesn't pass scanpy arguments that scanpy deprecated."""
+    adata_cnv_neighbors.obsm["X_cnv"] = adata_cnv_neighbors.obsm["X_cnv_pca"]
+    kwargs = {"n_comps": 3} if func is cnv.tl.pca else {}
+    with warnings.catch_warnings(record=True) as record:
+        warnings.simplefilter("always")
+        func(adata_cnv_neighbors, **kwargs)
+    msgs = [str(w.message) for w in record if issubclass(w.category, FutureWarning)]
+    assert len(msgs) == 1, msgs
+    assert "is deprecated" in msgs[0]
+    assert f"Use `{replacement}(adata, use=" in msgs[0]
+
+
+def test_documented_scanpy_calls_give_the_wrappers_results(adata_oligodendroglioma):
+    """The scanpy calls in the deprecation messages and the docs give the results of the wrappers."""
+    a = adata_oligodendroglioma
+    cnv.tl.infercnv(a, reference_key="cell_type", reference_cat=["Oligodendrocytes (non-malignant)"], window_size=250)
+    b = a.copy()
+    cnv.tl.pca(a)
+    cnv.pp.neighbors(a)
+    cnv.tl.leiden(a)
+    cnv.tl.umap(a)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", FutureWarning)
+        sc.pp.pca(b, use=A.obsm["X_cnv"], out=A.obsm["X_cnv_pca"], zero_center=False, svd_solver="arpack")
+        sc.pp.neighbors(b, use=A.obsm["X_cnv_pca"], out=A.obsp["cnv_neighbors"])
+        sc.tl.leiden(
+            b, use=A.obsp["cnv_neighbors"], out=A.obs["cnv_leiden"], flavor="igraph", n_iterations=2, directed=False
+        )
+        sc.tl.umap(b, use=A.obsp["cnv_neighbors"], out=A.obsm["X_cnv_umap"])
+    npt.assert_allclose(np.abs(b.obsm["X_cnv_pca"]), np.abs(a.obsm["X_cnv_pca"]), atol=1e-4)
+    assert (b.obsp["cnv_neighbors"] != a.obsp["cnv_neighbors_connectivities"]).nnz == 0
+    pd.testing.assert_series_equal(b.obs["cnv_leiden"], a.obs["cnv_leiden"])
+    npt.assert_allclose(b.obsm["X_cnv_umap"], a.obsm["X_cnv_umap"], atol=1e-3)
+
+
+@pytest.mark.parametrize("func", [cnv.pl.umap, cnv.pl.tsne])
+def test_embedding_plots_are_deprecated(func):
+    with pytest.warns(FutureWarning, match=r"Use `sc\.pl\.embedding\(adata, 'X_cnv_(umap|tsne)'\)`"):
+        with pytest.raises(KeyError):
+            func(sc.AnnData(np.zeros((3, 1))), show=False)

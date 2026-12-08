@@ -59,12 +59,15 @@ def _check_adata_in_memory(adata, *, backed: bool = False, lazy: bool = False) -
     )
 
 
+def _graph_key(adata, neighbors_key: str) -> str:
+    """The key in `adata.obsp` of the connectivities that `pp.neighbors(key_added=neighbors_key)` stored."""
+    return str(adata.uns.get(neighbors_key, {}).get("connectivities_key", f"{neighbors_key}_connectivities"))
+
+
 def _check_graph_in_memory(adata, neighbors_key: str) -> None:
     """Raise the "load it first" error if the graph of `pp.neighbors` (in `adata.obsp`) is lazy, as from `read_lazy`."""
-    if neighbors_key in adata.uns:  # else scanpy raises its own error
-        key = str(adata.uns[neighbors_key].get("connectivities_key", "connectivities"))
-        if key in adata.obsp:
-            _as_matrix(adata.obsp[key], f"`obsp[{key!r}]`")
+    if (key := _graph_key(adata, neighbors_key)) in adata.obsp:  # else scanpy raises its own error
+        _as_matrix(adata.obsp[key], f"`obsp[{key!r}]`")
 
 
 def _check_counts(values: np.ndarray, tool: str) -> None:

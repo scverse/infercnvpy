@@ -496,7 +496,7 @@ def _dendrogram(X: Any, groups: pd.Categorical, groupby: str, means: np.ndarray 
     present = groups.remove_unused_categories().categories
     obs = pd.DataFrame({groupby: pd.Categorical(present, categories=present)})
     obs.index = obs.index.astype(str)
-    return sc.tl.dendrogram(AnnData(means, obs=obs), groupby, inplace=False)
+    return sc.tl.dendrogram(AnnData(means, obs=obs), groupby, out=True)
 
 
 def _pca_group_means(gram: Gram, n: int, means: np.ndarray) -> np.ndarray:
