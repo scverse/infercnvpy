@@ -127,9 +127,8 @@ Load the input before you call these functions:
 ```python
 adata.obsm["X_cnv"] = adata.obsm["X_cnv"].compute()  # a dask array
 adata.X = adata.X.compute()  # a dask expression matrix, or the same for the layer you pass
-adata.obsp["cnv_neighbors"] = adata.obsp[
-    "cnv_neighbors"
-].compute()  # a graph from read_lazy ("cnv_neighbors_connectivities" from 0.7)
+graph = "cnv_neighbors"  # "cnv_neighbors_connectivities" for a graph from infercnvpy 0.7
+adata.obsp[graph] = adata.obsp[graph].compute()  # a graph from read_lazy
 adata = adata.to_memory()  # an AnnData from read_lazy or a backed file, including adata.X
 ```
 
