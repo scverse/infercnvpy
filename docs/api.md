@@ -60,7 +60,7 @@ Which function to use:
   {doc}`Xenium tutorial <notebooks/spatial_xenium>`.
 
 `tl.infercnv` and `tl.copy_number` write their profiles to `adata.obsm` and `adata.uns` in the same layout, so the
-plots, scores, embeddings and spatial tools below accept the output of either (`use_rep="cnv"` or
+plots, scores and spatial tools below accept the output of either (`use_rep="cnv"` or
 `use_rep="copy_number"`).
 
 ### CNV scores
@@ -150,8 +150,9 @@ e.g. `obsp["spatial_connectivities"]` from {func}`squidpy.gr.spatial_neighbors_k
 
 ## Deprecated
 
-Thin wrappers of scanpy functions. Since scanpy 1.13, the scanpy functions read the CNV profiles and store their results
-under separate keys with `use` and `out`, see the tutorials and the deprecation note of each function.
+These functions are thin wrappers of scanpy functions. Since scanpy 1.13, the scanpy functions read the CNV profiles
+and store their results under separate keys with `use` and `out`. The tutorials and the deprecation note of each
+function show the scanpy calls.
 
 ```{eval-rst}
 .. module:: infercnvpy.pp

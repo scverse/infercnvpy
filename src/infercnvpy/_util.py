@@ -10,6 +10,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import scipy.sparse as sp
+from scverse_misc import Deprecation, deprecated
 
 from infercnvpy._logging import SKIP_OWN_FRAMES
 
@@ -59,25 +60,48 @@ def _check_adata_in_memory(adata, *, backed: bool = False, lazy: bool = False) -
     )
 
 
-#: The scanpy call that replaces the deprecated `tl.leiden`, for messages that ask for `obs["cnv_leiden"]`
-_LEIDEN_CALL = "sc.tl.leiden(adata, use=A.obsp['cnv_neighbors'], out=A.obs['cnv_leiden'], flavor='igraph', n_iterations=2, directed=False)"
+#: The scanpy calls that replace the deprecated wrappers of scanpy functions (`from anndata.acc import A`)
+_SCANPY_CALLS = {
+    "tl.pca": "adata.obsm['X_cnv_pca'] = sc.pp.pca(adata.obsm['X_cnv'], zero_center=False, svd_solver='arpack')",
+    "pp.neighbors": "sc.pp.neighbors(adata, use=A.obsm['X_cnv_pca'], out=A.obsp['cnv_neighbors'])",
+    "tl.leiden": "sc.tl.leiden(adata, use=A.obsp['cnv_neighbors'], out=A.obs['cnv_leiden'], flavor='igraph', n_iterations=2, directed=False)",
+    "tl.umap": "sc.tl.umap(adata, use=A.obsp['cnv_neighbors'], out=A.obsm['X_cnv_umap'])",
+    "tl.tsne": "sc.tl.tsne(adata, use=A.obsm['X_cnv_pca'], out=A.obsm['X_cnv_tsne'])",
+}
+#: For the calls that read the graph: the key of a graph from `infercnvpy.pp.neighbors` or infercnvpy 0.7
+_OLD_GRAPH = (
+    " For a graph from `infercnvpy.pp.neighbors` or infercnvpy 0.7, use `A.obsp['cnv_neighbors_connectivities']`."
+)
+#: The end of the errors of functions that group by `obs["cnv_leiden"]` when it is missing
+_LEIDEN_HINT = (
+    f"Cluster the cells first, e.g. with `{_SCANPY_CALLS['tl.leiden']}` (`from anndata.acc import A`).{_OLD_GRAPH}"
+)
+
+
+def _deprecated_wrapper(func: str, *, pca_first: bool = False, note: str = "") -> deprecated:
+    """Deprecate the wrapper `infercnvpy.{func}` in favor of its scanpy call."""
+    use = f"After `{_SCANPY_CALLS['tl.pca']}`, use" if pca_first else "Use"
+    if "A.obsp['cnv_neighbors']" in _SCANPY_CALLS[func]:
+        note = _OLD_GRAPH + note
+    msg = f"{use} `{_SCANPY_CALLS[func]}` instead of `infercnvpy.{func}`, with `from anndata.acc import A`.{note}"
+    if "A." not in _SCANPY_CALLS[func]:
+        msg = msg.replace(", with `from anndata.acc import A`", "")
+    return deprecated(Deprecation("0.8.0", msg))
 
 
 def _graph_key(adata, neighbors_key: str) -> str:
-    """The key in `adata.obsp` of the connectivities that `pp.neighbors(key_added=neighbors_key)` stored."""
+    """The key in `adata.obsp` of the connectivities that `pp.neighbors(key_added=neighbors_key)` stored.
+
+    Raises an error that says how to compute the graph if it is missing, or how to load it if it is lazy (`read_lazy`).
+    """
     key = str(adata.uns.get(neighbors_key, {}).get("connectivities_key", f"{neighbors_key}_connectivities"))
     if key not in adata.obsp:
         raise KeyError(
             f"No neighborhood graph `obsp[{key!r}]`. Compute it first, e.g. with "
-            "`sc.pp.neighbors(adata, use=A.obsm['X_cnv_pca'], out=A.obsp['cnv_neighbors'])` (`from anndata.acc import A`)."
+            f"`{_SCANPY_CALLS['pp.neighbors']}` (`from anndata.acc import A`)."
         )
-    return key
-
-
-def _check_graph_in_memory(adata, neighbors_key: str) -> None:
-    """Raise the "load it first" error if the graph of `pp.neighbors` (in `adata.obsp`) is lazy, as from `read_lazy`."""
-    key = _graph_key(adata, neighbors_key)
     _as_matrix(adata.obsp[key], f"`obsp[{key!r}]`")
+    return key
 
 
 def _check_counts(values: np.ndarray, tool: str) -> None:

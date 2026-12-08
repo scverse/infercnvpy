@@ -1,7 +1,7 @@
 # Quickstart
 
 infercnvpy works on {class}`~anndata.AnnData` objects with log-normalized expression and the genomic position of each gene in `adata.var`.
-{mod}`infercnvpy.tl` infers copy number variation and clusters cells by it, {mod}`infercnvpy.pp` builds the neighborhood graph and {mod}`infercnvpy.pl` plots the result.
+{mod}`infercnvpy.tl` infers copy number variation and {mod}`infercnvpy.pl` plots the result. The tutorials cluster and embed the cells by their CNV profiles with the scanpy functions.
 
 ```python
 import scanpy as sc

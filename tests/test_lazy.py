@@ -370,8 +370,8 @@ def test_read_lazy_spatial(oligo, tmp_path):
 
 
 def test_scanpy_wrappers_on_lazy_and_backed(oligo, tmp_path):
-    """umap and leiden ask to load a lazy graph, the embedding plots a `read_lazy` AnnData, and umap and tsne a backed
-    one (which scanpy can't copy); the embedding plots and leiden work on a backed AnnData."""
+    """umap and leiden ask to load a lazy graph, and the embedding plots a `read_lazy` AnnData; all work on a backed
+    AnnData."""
     b = oligo.copy()
     cnv.tl.infercnv(b, **REF)
     cnv.pp.neighbors(b)
@@ -396,11 +396,9 @@ def test_scanpy_wrappers_on_lazy_and_backed(oligo, tmp_path):
         ):
             call()
     backed = ad.read_h5ad(tmp_path / "cnv.h5ad", backed="r")
-    for call in (lambda: cnv.tl.umap(backed), lambda: cnv.tl.tsne(backed)):
-        with pytest.raises(
-            TypeError, match=re.escape("got a backed AnnData. Load it first with `adata = adata.to_memory()`")
-        ):
-            call()
+    cnv.tl.umap(backed, key_added="umap_backed")
+    cnv.tl.tsne(backed, key_added="tsne_backed")
+    assert {"X_umap_backed", "X_tsne_backed"} <= set(backed.obsm)
     cnv.tl.leiden(backed, key_added="leiden_backed")
     pd.testing.assert_series_equal(backed.obs["leiden_backed"], b.obs["cnv_leiden"], check_names=False)
     cnv.pl.umap(backed, color="cnv_leiden", show=False)

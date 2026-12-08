@@ -22,7 +22,7 @@ from mpl_toolkits.axes_grid1.axes_size import Fixed
 
 from infercnvpy._logging import SKIP_OWN_FRAMES
 from infercnvpy._numba import n_kernel_chunks, numba_threads
-from infercnvpy._util import _LEIDEN_CALL, _as_df, _as_list, _as_matrix, _is_backed, _is_dask, _obs_column, _splice_doc
+from infercnvpy._util import _LEIDEN_HINT, _as_df, _as_list, _as_matrix, _is_backed, _is_dask, _obs_column, _splice_doc
 from infercnvpy.pl._chromosome_heatmap_legacy import legacy_heatmap, legacy_summary, two_slope_norm
 from infercnvpy.pl._heatmap_kernels import ColumnRanges, Gram, binned_sums, pixel_rows, sampled_rows
 from infercnvpy.tl._copy_number import _top_eigenvectors
@@ -323,10 +323,7 @@ def _use_legacy(func: str, adata: AnnData, groupby: str, use_rep: str, mode: str
         raise ValueError(f"`mode` must be 'fast' or 'legacy', got {mode!r}.")
     if groupby not in adata.obs.columns:
         if groupby == "cnv_leiden":
-            raise ValueError(
-                "'cnv_leiden' is not in `adata.obs`. Cluster the cells first, e.g. with "
-                f"`{_LEIDEN_CALL}` (`from anndata.acc import A`)."
-            )
+            raise ValueError(f"'cnv_leiden' is not in `adata.obs`. {_LEIDEN_HINT}")
         raise ValueError(f"{groupby!r} is not in `adata.obs`.")
     if mode == "legacy":
         return True

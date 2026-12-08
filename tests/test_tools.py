@@ -234,16 +234,11 @@ def test_neighbors_copy(adata_cnv_neighbors):
         (cnv.tl.leiden, {"key_added": "other"}, lambda a: a.obs["other"]),
     ],
 )
-def test_inplace_false_still_returns_a_copy(adata_cnv_neighbors, func, kwargs, added):
-    """`inplace=False` keeps returning a modified copy for one release, with a FutureWarning."""
-    with pytest.warns(FutureWarning, match=r"inplace=False\)` returns a modified copy.*copy=True"):
-        res = func(adata_cnv_neighbors, inplace=False, **kwargs)
-    assert isinstance(res, sc.AnnData)
+def test_inplace_false_returns_a_copy(adata_cnv_neighbors, func, kwargs, added):
+    res = func(adata_cnv_neighbors, inplace=False, **kwargs)
     added(res)
     with pytest.raises(KeyError):
         added(adata_cnv_neighbors)
-    with pytest.raises(ValueError, match="not both"):
-        func(adata_cnv_neighbors, inplace=False, copy=True, **kwargs)
 
 
 def test_leiden_copy(adata_cnv_neighbors):
@@ -257,6 +252,7 @@ def test_leiden_defaults_to_igraph(adata_cnv_neighbors):
     assert adata_cnv_neighbors.uns["cnv_leiden"]["params"]["n_iterations"] == 2
     cnv.tl.leiden(adata_cnv_neighbors, n_iterations=5)
     assert adata_cnv_neighbors.uns["cnv_leiden"]["params"]["n_iterations"] == 5
+    assert adata_cnv_neighbors.obs["cnv_leiden"].nunique() > 1
 
 
 @pytest.mark.parametrize(
@@ -274,20 +270,6 @@ def test_leiden_leidenalg(adata_cnv_neighbors, kwargs):
         cnv.tl.leiden(adata_cnv_neighbors, **kwargs)
     # leidenalg keeps scanpy's own default of iterating until convergence
     assert adata_cnv_neighbors.uns["cnv_leiden"]["params"]["n_iterations"] == -1
-    assert adata_cnv_neighbors.obs["cnv_leiden"].nunique() > 1
-
-
-def test_leiden_no_flavor_warning(adata_cnv_neighbors):
-    """At default settings, scanpy's leiden flavor FutureWarning is not raised."""
-    with warnings.catch_warnings(record=True) as record:
-        warnings.simplefilter("always")
-        cnv.tl.leiden(adata_cnv_neighbors)
-    own = "The function leiden is deprecated"  # tested in test_scanpy_wrappers_are_deprecated
-    assert not [
-        w
-        for w in record
-        if (issubclass(w.category, FutureWarning) or "leiden" in str(w.message)) and not str(w.message).startswith(own)
-    ]
     assert adata_cnv_neighbors.obs["cnv_leiden"].nunique() > 1
 
 
@@ -348,30 +330,6 @@ def test_default_infercnv(benchmark, adata_oligodendroma):
     )
 
 
-def test_positional_arguments_from_0_6_still_work(adata_cnv_neighbors):
-    """The arguments that became keyword-only in 0.7.0 still work positionally, with a FutureWarning."""
-    adata = adata_cnv_neighbors
-    adata.obsm["X_cnv"] = np.random.default_rng(1).normal(size=(adata.n_obs, 20))
-    deprecated = pytest.warns(FutureWarning, match="positionally is deprecated")
-    with deprecated:
-        cnv.pp.neighbors(adata, "cnv_pca", "nb")
-    assert "nb_connectivities" in adata.obsp
-    with deprecated:
-        cnv.tl.leiden(adata, "nb", "cl")
-    assert "cl" in adata.obs
-    with deprecated:
-        res = cnv.tl.pca(adata, "arpack", False, False, "cnv", n_comps=3)
-    assert res.shape == (adata.n_obs, 3)
-    with deprecated:
-        cnv.tl.umap(adata, "nb", "um")
-    assert "X_um" in adata.obsm
-    with deprecated:
-        cnv.tl.tsne(adata, "cnv_pca", "ts")
-    assert "X_ts" in adata.obsm
-    with pytest.raises(TypeError, match="positional arguments"):
-        cnv.pp.neighbors(adata, "cnv_pca", "nb", True, "extra")
-
-
 def test_copykat_stub(adata_mock):
     with pytest.raises(NotImplementedError, match=r"tl\.copy_number"):
         cnv.tl.copykat(adata_mock)
@@ -405,17 +363,12 @@ def test_float16_input(run):
     ],
 )
 def test_scanpy_wrappers_are_deprecated(adata_cnv_neighbors, func, replacement):
-    """Each wrapper warns once, names the scanpy call, and doesn't pass scanpy arguments that scanpy deprecated."""
+    """Each wrapper warns once, names the scanpy call, and raises no scanpy warning (e.g. leiden's flavor warning)."""
     adata_cnv_neighbors.obsm["X_cnv"] = adata_cnv_neighbors.obsm["X_cnv_pca"]
     kwargs = {"n_comps": 3} if func is cnv.tl.pca else {}
-    with warnings.catch_warnings(record=True) as record:
-        warnings.simplefilter("always")
+    with pytest.warns(FutureWarning, match=rf"{replacement}\(adata\b.* instead of `infercnvpy\.") as rec:
         func(adata_cnv_neighbors, **kwargs)
-    msgs = [str(w.message) for w in record if issubclass(w.category, FutureWarning)]
-    assert len(msgs) == 1, msgs
-    assert "is deprecated" in msgs[0]
-    assert f"`{replacement}(adata, use=" in msgs[0]
-    assert "instead of `infercnvpy." in msgs[0]
+    assert len(rec) == 1, [str(w.message) for w in rec]
 
 
 def test_documented_scanpy_calls_give_the_wrappers_results(adata_oligodendroglioma):
@@ -429,13 +382,13 @@ def test_documented_scanpy_calls_give_the_wrappers_results(adata_oligodendroglio
     cnv.tl.umap(a)
     with warnings.catch_warnings():
         warnings.simplefilter("error", FutureWarning)
-        sc.pp.pca(b, use=A.obsm["X_cnv"], out=A.obsm["X_cnv_pca"], zero_center=False, svd_solver="arpack")
+        b.obsm["X_cnv_pca"] = sc.pp.pca(b.obsm["X_cnv"], zero_center=False, svd_solver="arpack")
         sc.pp.neighbors(b, use=A.obsm["X_cnv_pca"], out=A.obsp["cnv_neighbors"])
         sc.tl.leiden(
             b, use=A.obsp["cnv_neighbors"], out=A.obs["cnv_leiden"], flavor="igraph", n_iterations=2, directed=False
         )
         sc.tl.umap(b, use=A.obsp["cnv_neighbors"], out=A.obsm["X_cnv_umap"])
-    npt.assert_allclose(np.abs(b.obsm["X_cnv_pca"]), np.abs(a.obsm["X_cnv_pca"]), atol=1e-4)
+    npt.assert_array_equal(b.obsm["X_cnv_pca"], a.obsm["X_cnv_pca"])
     assert (b.obsp["cnv_neighbors"] != a.obsp["cnv_neighbors_connectivities"]).nnz == 0
     pd.testing.assert_series_equal(b.obs["cnv_leiden"], a.obs["cnv_leiden"])
     npt.assert_allclose(b.obsm["X_cnv_umap"], a.obsm["X_cnv_umap"], atol=1e-3)
@@ -443,6 +396,6 @@ def test_documented_scanpy_calls_give_the_wrappers_results(adata_oligodendroglio
 
 @pytest.mark.parametrize("func", [cnv.pl.umap, cnv.pl.tsne])
 def test_embedding_plots_are_deprecated(func):
-    with pytest.warns(FutureWarning, match=r"Use `sc\.pl\.embedding\(adata, 'X_cnv_(umap|tsne)'\)`"):
+    with pytest.warns(FutureWarning, match=rf"Use `sc\.pl\.embedding\(adata, 'cnv_{func.__name__}'\)`"):
         with pytest.raises(KeyError):
             func(sc.AnnData(np.zeros((3, 1))), show=False)

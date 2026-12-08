@@ -1,25 +1,19 @@
 import scanpy as sc
 from anndata import AnnData
 from anndata.acc import A
-from scverse_misc import Deprecation, deprecated
 
 from infercnvpy import tl
 from infercnvpy._logging import log
-from infercnvpy._util import _as_matrix, _copy_for_inplace_false, _deprecated_positional
+from infercnvpy._util import _as_matrix, _deprecated_wrapper
 
 __all__ = ["neighbors"]
 
 
-@deprecated(
-    Deprecation(
-        "0.8.0",
-        tl._PCA_FIRST
-        + "`sc.pp.neighbors(adata, use=A.obsm['X_cnv_pca'], out=A.obsp['cnv_neighbors'])`"
-        + tl._instead("pp.neighbors")
-        + " It stores the connectivities in `obsp['cnv_neighbors']` instead of `obsp['cnv_neighbors_connectivities']`.",
-    )
+@_deprecated_wrapper(
+    "pp.neighbors",
+    pca_first=True,
+    note=" It stores the connectivities in `obsp['cnv_neighbors']` instead of `obsp['cnv_neighbors_connectivities']`.",
 )
-@_deprecated_positional("use_rep", "key_added", "inplace")
 def neighbors(
     adata: AnnData,
     *,
@@ -33,16 +27,6 @@ def neighbors(
 
     Thin wrapper around :func:`scanpy.pp.neighbors`.
 
-    .. versionchanged:: 0.7.0
-        New argument `copy` to get a modified copy of adata. All arguments after `adata` are
-        keyword-only; passing them positionally, as in 0.6, still works with a
-        :class:`FutureWarning` until 0.8.0.
-
-    .. deprecated:: 0.7.0
-        `inplace=False` returns a modified copy of adata, with a :class:`FutureWarning`. From 0.8.0, it
-        will return the distances and connectivities without changing adata, as the other functions of
-        infercnvpy return their results. Use `copy=True` for a modified copy.
-
     Parameters
     ----------
     adata
@@ -55,7 +39,7 @@ def neighbors(
         Distances are stored in `.obsp[key_added + "_distances"]` and connectivities in
         `.obsp[key_added + "_connectivities"]`.
     inplace
-        If `True`, store the neighborhood graph in adata. `False` is deprecated, see above.
+        If `False`, return a modified copy of adata, as `copy=True`.
     copy
         Return a modified copy of adata and leave adata unchanged.
     **kwargs
@@ -78,12 +62,13 @@ def neighbors(
         :func:`infercnvpy.tl.pca` at default settings. This is set on adata even
         with `copy=True`.
     """
-    copy = _copy_for_inplace_false("neighbors", inplace, copy, future="the distances and connectivities")
+    copy = copy or not inplace
     if f"X_{use_rep}" not in adata.obsm and use_rep == "cnv_pca":
         tl._cnv_pca(adata)
         log.info("neighbors: computed X_cnv_pca with default parameters, as it was not in adata.obsm")
-    if f"X_{use_rep}" in adata.obsm:  # a lazy matrix raises the "load it first" error, not one from scanpy
-        _as_matrix(adata.obsm[f"X_{use_rep}"], f"`obsm['X_{use_rep}']`")
+    if f"X_{use_rep}" not in adata.obsm:
+        raise ValueError(f"Did not find X_{use_rep} in `.obsm.keys()`. You need to compute it first.")
+    _as_matrix(adata.obsm[f"X_{use_rep}"], f"`obsm['X_{use_rep}']`")  # the "load it first" error for a lazy matrix
 
     if copy:
         adata = adata.copy()
