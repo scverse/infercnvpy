@@ -7,6 +7,7 @@ import pandas as pd
 import pytest
 import scanpy as sc
 import scipy.sparse as sp
+from anndata.acc import A
 
 import infercnvpy as cnv
 from infercnvpy.tl._infercnv import _get_reference
@@ -108,7 +109,7 @@ def test_infercnv_records_params(adata_full_mock, tmp_path):
     # a disabled step is recorded as None, and params round-trip through h5ad
     cnv.tl.infercnv(adata_full_mock, reference_key="sample", reference_cat="sample1", dynamic_threshold=None)
     adata_full_mock.write_h5ad(tmp_path / "cnv.h5ad")
-    assert sc.read_h5ad(tmp_path / "cnv.h5ad").uns["cnv"]["params"]["dynamic_threshold"] is None
+    assert sc.io.read_h5ad(tmp_path / "cnv.h5ad").uns["cnv"]["params"]["dynamic_threshold"] is None
 
 
 def test_infercnv_params_of_list_likes_are_writable(adata_full_mock, tmp_path):
@@ -121,7 +122,7 @@ def test_infercnv_params_of_list_likes_are_writable(adata_full_mock, tmp_path):
     assert params["exclude_chromosomes"] == ["chrX", "chrY"]
     adata_full_mock.write_h5ad(tmp_path / "cnv.h5ad")
     adata_full_mock.write_zarr(tmp_path / "cnv.zarr")
-    assert list(sc.read_h5ad(tmp_path / "cnv.h5ad").uns["cnv"]["params"]["exclude_chromosomes"]) == ["chrX", "chrY"]
+    assert list(sc.io.read_h5ad(tmp_path / "cnv.h5ad").uns["cnv"]["params"]["exclude_chromosomes"]) == ["chrX", "chrY"]
 
 
 def test_infercnv_no_chr_prefix(adata_full_mock):
@@ -308,8 +309,8 @@ def test_layer_parameter(adata_oligodendroglioma):
 
     # create lognorm layer but leave X unchanged
     adata_oligodendroglioma.layers["LogNormalize"] = adata_oligodendroglioma.X.copy()
-    sc.pp.normalize_total(adata_oligodendroglioma, layer="LogNormalize", target_sum=1e4)
-    sc.pp.log1p(adata_oligodendroglioma, layer="LogNormalize")
+    sc.pp.normalize_total(adata_oligodendroglioma, use=A.layers["LogNormalize"], target_sum=1e4)
+    sc.pp.log1p(adata_oligodendroglioma, use=A.layers["LogNormalize"])
 
     # copy to test if results change with layer option
     adata_oligodendroglioma2 = adata_oligodendroglioma.copy()
@@ -386,3 +387,21 @@ def test_float16_input(run):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         run(adata)
+
+
+@pytest.mark.parametrize(
+    ("func", "kwargs"),
+    [(cnv.tl.pca, {"n_comps": 3}), (cnv.pp.neighbors, {}), (cnv.tl.leiden, {}), (cnv.tl.umap, {}), (cnv.tl.tsne, {})],
+)
+def test_scanpy_wrappers_raise_no_warning(adata_cnv_neighbors, func, kwargs):
+    """The wrappers call scanpy without arguments that scanpy 1.13 deprecated."""
+    adata_cnv_neighbors.obsm["X_cnv"] = adata_cnv_neighbors.obsm["X_cnv_pca"]
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        func(adata_cnv_neighbors, **kwargs)
+
+
+def test_leiden_passes_use_to_scanpy(adata_cnv_neighbors):
+    adata_cnv_neighbors.obsp["g"] = sp.block_diag([np.ones((50, 50))] * 2, format="csr")
+    cnv.tl.leiden(adata_cnv_neighbors, use=A.obsp["g"], key_added="cl")
+    assert adata_cnv_neighbors.obs["cl"].nunique() == 2

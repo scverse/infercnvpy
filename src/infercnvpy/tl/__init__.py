@@ -3,14 +3,14 @@ from typing import Literal
 import numpy as np
 import scanpy as sc
 from anndata import AnnData
+from anndata.acc import A
 
-from infercnvpy._logging import log
 from infercnvpy._util import (
     _as_matrix,
-    _check_adata_in_memory,
-    _check_graph_in_memory,
+    _cnv_rep,
     _copy_for_inplace_false,
     _deprecated_positional,
+    _neighbors_graph,
 )
 
 from ._copy_number import copy_number
@@ -125,16 +125,12 @@ def leiden(
         kwargs["n_iterations"] = n_iterations
     if directed is not None:
         kwargs["directed"] = directed
-    if "adjacency" not in kwargs:
-        _check_graph_in_memory(adata, neighbors_key)
-    return sc.tl.leiden(
-        adata,
-        neighbors_key=neighbors_key,
-        key_added=key_added,
-        copy=copy,
-        flavor=flavor,
-        **kwargs,
-    )
+    if not kwargs.keys() & {"adjacency", "obsp", "use"}:
+        kwargs["use"] = _neighbors_graph(adata, neighbors_key)
+    if copy:
+        adata = adata.copy()
+    sc.tl.leiden(adata, out=A.obs[key_added], flavor=flavor, **kwargs)
+    return adata if copy else None
 
 
 @_deprecated_positional("svd_solver", "zero_center", "inplace", "use_rep", "key_added")
@@ -237,14 +233,10 @@ def umap(
     `adata.obsm["X_{key_added}"]` : :class:`numpy.ndarray`
         UMAP coordinates, cells x `n_components` (default 2).
     """
-    _check_adata_in_memory(adata, backed=True)  # scanpy can't copy a backed AnnData
-    _check_graph_in_memory(adata, neighbors_key)
-    tmp_adata = sc.tl.umap(adata, neighbors_key=neighbors_key, copy=True, **kwargs)
-
-    if inplace:
-        adata.obsm[f"X_{key_added}"] = tmp_adata.obsm["X_umap"]
-        return None
-    return tmp_adata.obsm["X_umap"]
+    res = sc.tl.umap(adata, use=_neighbors_graph(adata, neighbors_key), out=True, **kwargs)
+    if not inplace:
+        return res
+    adata.obsm[f"X_{key_added}"] = res
 
 
 @_deprecated_positional("use_rep", "key_added", "inplace")
@@ -291,15 +283,7 @@ def tsne(
         :func:`infercnvpy.tl.pca` at default settings. This is set even if
         `inplace=False`.
     """
-    _check_adata_in_memory(adata, backed=True)  # scanpy can't copy a backed AnnData
-    if f"X_{use_rep}" not in adata.obsm and use_rep == "cnv_pca":
-        pca(adata)
-        log.info("tsne: computed X_cnv_pca with default parameters, as it was not in adata.obsm")
-    if f"X_{use_rep}" in adata.obsm:  # a lazy matrix raises the "load it first" error, not one from scanpy
-        _as_matrix(adata.obsm[f"X_{use_rep}"], f"`obsm['X_{use_rep}']`")
-    tmp_adata = sc.tl.tsne(adata, use_rep=f"X_{use_rep}", copy=True, **kwargs)
-
-    if inplace:
-        adata.obsm[f"X_{key_added}"] = tmp_adata.obsm["X_tsne"]
-        return None
-    return tmp_adata.obsm["X_tsne"]
+    res = sc.tl.tsne(adata, use=_cnv_rep(adata, use_rep, "tsne"), out=True, **kwargs)
+    if not inplace:
+        return res
+    adata.obsm[f"X_{key_added}"] = res

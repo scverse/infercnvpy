@@ -1,9 +1,8 @@
 import scanpy as sc
 from anndata import AnnData
+from anndata.acc import A
 
-from infercnvpy import tl
-from infercnvpy._logging import log
-from infercnvpy._util import _as_matrix, _copy_for_inplace_false, _deprecated_positional
+from infercnvpy._util import _cnv_rep, _copy_for_inplace_false, _deprecated_positional
 
 __all__ = ["neighbors"]
 
@@ -68,10 +67,11 @@ def neighbors(
         with `copy=True`.
     """
     copy = _copy_for_inplace_false("neighbors", inplace, copy, future="the distances and connectivities")
-    if f"X_{use_rep}" not in adata.obsm and use_rep == "cnv_pca":
-        tl.pca(adata)
-        log.info("neighbors: computed X_cnv_pca with default parameters, as it was not in adata.obsm")
-    if f"X_{use_rep}" in adata.obsm:  # a lazy matrix raises the "load it first" error, not one from scanpy
-        _as_matrix(adata.obsm[f"X_{use_rep}"], f"`obsm['X_{use_rep}']`")
-
-    return sc.pp.neighbors(adata, use_rep=f"X_{use_rep}", key_added=key_added, copy=copy, **kwargs)
+    use = _cnv_rep(adata, use_rep, "neighbors")
+    if copy:
+        adata = adata.copy()
+    graph = {"connectivities": A.obsp[f"{key_added}_connectivities"], "distances": A.obsp[f"{key_added}_distances"]}
+    sc.pp.neighbors(adata, use=use, out=graph, **kwargs)
+    # scanpy names the params after the connectivities key; keep the documented `uns[key_added]`
+    adata.uns[key_added] = adata.uns.pop(f"{key_added}_connectivities")
+    return adata if copy else None

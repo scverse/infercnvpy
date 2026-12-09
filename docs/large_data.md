@@ -119,12 +119,10 @@ The other functions raise an error unless their input is in memory:
 - the neighborhood graph of {func}`infercnvpy.pp.neighbors` (in `adata.obsp`) for {func}`infercnvpy.tl.umap` and
   {func}`infercnvpy.tl.leiden`,
 - the whole AnnData for {func}`infercnvpy.pl.umap` and {func}`infercnvpy.pl.tsne` on an AnnData from
-  {func}`anndata.experimental.read_lazy`,
-- the whole AnnData for {func}`infercnvpy.tl.umap` and {func}`infercnvpy.tl.tsne` on a backed AnnData, because scanpy
-  can't copy a backed AnnData.
+  {func}`anndata.experimental.read_lazy`.
 
-A backed AnnData keeps `obsm` and `obsp` in memory, so on a backed AnnData only {func}`infercnvpy.tl.ithgex`,
-{func}`infercnvpy.tl.detectability`, {func}`infercnvpy.tl.umap` and {func}`infercnvpy.tl.tsne` need it loaded.
+A backed AnnData keeps `obsm` and `obsp` in memory, so on a backed AnnData only {func}`infercnvpy.tl.ithgex` and
+{func}`infercnvpy.tl.detectability` need it loaded.
 
 Load the input before you call these functions:
 

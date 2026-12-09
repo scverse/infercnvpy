@@ -25,7 +25,7 @@ def umap(adata, **kwargs):
     -------
     Whatever :func:`scanpy.pl.embedding` returns: `None`, or the axes if `show=False`.
     """
-    _check_adata_in_memory(adata, lazy=True)  # scanpy can't read the lazy `obs` and `obsm` of `read_lazy`
+    _check_adata_in_memory(adata)  # scanpy can't read the lazy `obs` and `obsm` of `read_lazy`
     return sc.pl.embedding(adata, "cnv_umap", **kwargs)
 
 
@@ -45,5 +45,5 @@ def tsne(adata, **kwargs):
     -------
     Whatever :func:`scanpy.pl.embedding` returns: `None`, or the axes if `show=False`.
     """
-    _check_adata_in_memory(adata, lazy=True)  # scanpy can't read the lazy `obs` and `obsm` of `read_lazy`
+    _check_adata_in_memory(adata)  # scanpy can't read the lazy `obs` and `obsm` of `read_lazy`
     return sc.pl.embedding(adata, "cnv_tsne", **kwargs)
