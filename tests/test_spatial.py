@@ -75,6 +75,29 @@ def test_spatial_regions_beta_zero_and_determinism():
     pd.testing.assert_series_equal(res1, res2)
 
 
+def test_spatial_regions_beta_zero_with_probabilities():
+    adata = AnnData(
+        obs=pd.DataFrame(
+            {"call": pd.Categorical(["normal", "tumour", "tumour", np.nan], categories=["normal", "tumour"])},
+            index=["c0", "c1", "c2", "c3"],
+        )
+    )
+    adata.obsm["p"] = pd.DataFrame(
+        {"normal": [0.1, 0.5, 0.8, 0.2], "tumour": [0.9, 0.5, 0.2, 0.8]},
+        index=adata.obs_names,
+    )
+    adata.obsp["spatial_connectivities"] = sp.csr_matrix(
+        [[0, 1, 0, 0], [1, 0, 1, 0], [0, 1, 0, 1], [0, 0, 1, 0]], dtype=float
+    )
+    res0 = cnv.tl.spatial_regions(adata, key="call", probabilities="p", beta=0, inplace=False)
+    expected = pd.Series(
+        pd.Categorical(["tumour", "tumour", "normal", "tumour"], categories=["normal", "tumour"]),
+        index=adata.obs_names,
+        name="call_spatial",
+    )
+    pd.testing.assert_series_equal(res0, expected)
+
+
 def test_spatial_regions_probabilities_and_missing():
     adata, truth = _grid(flip=0.0)
     rng = np.random.default_rng(1)
