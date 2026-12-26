@@ -144,7 +144,8 @@ def spatial_regions(
         :class:`~pandas.DataFrame` with the categories as columns). Rows are normalized to sum
         to 1. Default: use the label-flip penalty.
     beta
-        Strength of the spatial prior. `0` returns the input labels (or the most probable class).
+        Strength of the spatial prior. `0` returns the input labels, or with `probabilities` the most probable class
+        (ties keep the input label).
     n_iter
         Maximum number of ICM sweeps.
     key_added
@@ -195,7 +196,7 @@ def spatial_regions(
     before = labels.copy()
     start = log.debug("spatial_regions: %d cells, %d classes, beta=%g", adata.n_obs, k, beta)
     n_sweeps, converged = 0, True
-    if beta > 0:
+    if beta > 0 or probabilities is not None:  # at beta=0, ICM gives each cell its most probable class
         n_sweeps, converged = _icm(W.indptr, W.indices, W.data, unary, labels, float(beta), n_iter)
     n_changed = int(np.count_nonzero(labels != before))
     log_result(
