@@ -393,13 +393,12 @@ def test_float16_input(run):
     ("func", "kwargs"),
     [(cnv.tl.pca, {"n_comps": 3}), (cnv.pp.neighbors, {}), (cnv.tl.leiden, {}), (cnv.tl.umap, {}), (cnv.tl.tsne, {})],
 )
-def test_scanpy_wrappers_raise_no_warning(adata_cnv_neighbors, func, kwargs):
+def test_scanpy_wrappers_use_no_deprecated_arguments(adata_cnv_neighbors, func, kwargs):
     """The wrappers call scanpy without arguments that scanpy 1.13 deprecated."""
     adata_cnv_neighbors.obsm["X_cnv"] = adata_cnv_neighbors.obsm["X_cnv_pca"]
-    with warnings.catch_warnings(record=True) as record:
-        warnings.simplefilter("always")
+    with warnings.catch_warnings():
+        warnings.filterwarnings("error", message="The argument ")  # scanpy's deprecated-argument warnings
         func(adata_cnv_neighbors, **kwargs)
-    assert not [str(w.message) for w in record if str(w.message).startswith("The argument ")]
 
 
 def test_leiden_passes_use_to_scanpy(adata_cnv_neighbors):

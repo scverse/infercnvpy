@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from typing import cast
 
 import numpy as np
 import scanpy as sc
@@ -14,7 +13,7 @@ from infercnvpy.pl._chromosome_heatmap import CBAR_LABEL, _finish
 _REGION = re.compile(r"^(?P<chrom>[^:]+)(?::(?P<start>[\d_,]+)-(?P<end>[\d_,]+))?$")
 
 
-def _region_columns(adata: AnnData, use_rep: str, region: str) -> np.ndarray:
+def _region_columns(adata: AnnData, use_rep: str, region: str, n_cols: int) -> np.ndarray:
     """Columns of `X_{use_rep}` in `region` ("chr3", or "chr3:90000000-200000000": windows whose midpoint is in it)."""
     if (m := _REGION.match(region)) is None:
         raise ValueError(f'`region` must look like "chr3" or "chr3:90000000-200000000", got {region!r}.')
@@ -22,7 +21,7 @@ def _region_columns(adata: AnnData, use_rep: str, region: str) -> np.ndarray:
     chr_pos = dict(sorted(uns["chr_pos"].items(), key=lambda x: x[1]))
     if (chrom := m["chrom"]) not in chr_pos:
         raise ValueError(f"Chromosome {chrom!r} is not in `adata.uns[{use_rep!r}]['chr_pos']`.")
-    bounds = [*chr_pos.values(), cast("int", adata.obsm[f"X_{use_rep}"].shape[1])]  # None only when lazy
+    bounds = [*chr_pos.values(), n_cols]
     i = list(chr_pos).index(chrom)
     cols = np.arange(bounds[i], bounds[i + 1])
     if m["start"] is not None:
@@ -91,7 +90,9 @@ def spatial_cnv(
     if regions:
         X = _as_matrix(adata.obsm[f"X_{use_rep}"], f"`obsm['X_{use_rep}']`")
         for r in regions:
-            obs[f"{use_rep} {r}"] = np.asarray(X[:, _region_columns(adata, use_rep, r)].mean(axis=1)).ravel()
+            obs[f"{use_rep} {r}"] = np.asarray(
+                X[:, _region_columns(adata, use_rep, r, X.shape[1])].mean(axis=1)
+            ).ravel()
     # `read_lazy` gives the colors in `uns` (e.g. `uns["cell_type_colors"]`) as dask arrays, which scanpy can't read
     uns = {k: v.compute() if _is_dask(v) and k.endswith("_colors") else v for k, v in adata.uns.items()}
     tmp = AnnData(obs=obs, uns=uns)

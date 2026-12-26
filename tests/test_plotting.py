@@ -558,7 +558,7 @@ def test_legacy_takes_the_fast_options(adata_small, kwargs):
 def test_bool_groupby_draws_fast(adata_small):
     adata_small.obs["is_tumor"] = np.arange(adata_small.n_obs) % 3 == 0
     with warnings.catch_warnings():
-        warnings.simplefilter("error", UserWarning)  # the fallback to mode="legacy" warns
+        warnings.simplefilter("error", UserWarning)  # error on the fallback to mode="legacy"
         axes = cnv.pl.chromosome_heatmap(adata_small, groupby="is_tumor", show=False)
     assert [t.get_text() for t in axes["groupby_ax"].get_yticklabels()] == ["False", "True"]
 
