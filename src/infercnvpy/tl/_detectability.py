@@ -136,8 +136,8 @@ def detectability(
         :func:`infercnvpy.tl.copy_number` does, so chrX is included. In cells of a male donor, chrX has one copy.
     rng
         Seed or :class:`numpy.random.Generator` of the thinning for `depth`. `None` gives different results on each
-        run. The earlier name `random_state` still works. Each target depth gets its own stream, so the rows of one depth don't depend
-        on the other depths in the list.
+        run. The earlier name `random_state` still works. Each target depth gets its own stream, so the rows of one
+        depth don't depend on the other depths in the list.
     n_jobs
         Number of numba threads. Default: numba's setting.
     key_added

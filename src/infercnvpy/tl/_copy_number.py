@@ -71,7 +71,7 @@ HG38_LENGTHS = {
 }  # fmt: skip
 
 _KMEANS_ITER = 30  # most Lloyd iterations of k-means
-_KMEANS_STARTS = 3  # k-means starts; the one with the smallest sum of squared distances is kept
+_KMEANS_STARTS = 3  # k-means starts; the one with the smallest sum of squared distances is kept (docstring step 2)
 
 LABELS = ("aneuploid", "diploid", "not.defined", "undetermined")
 UNDETERMINED = LABELS[3]
@@ -287,12 +287,13 @@ def copy_number(
     chunksize
         Number of cells processed at a time.
     n_restarts
-        Number of fits, each with its own k-means seed. The expression types change with the seed, and the clones
-        and calls can change with them, because later steps make yes-or-no decisions on the types (e.g. which group
-        seeds the diploid baseline, or whether a weak clone merges into the diploid clone). Of the fits, `copy_number` keeps the one whose aneuploid/diploid calls agree
-        best with those of the other fits (the highest mean share of cells with the same call), so all of its outputs,
-        i.e. labels, clones, profiles and segments, come from that one fit. `copy_number_stability` holds the share of the fits
-        that agree with each cell's label. The run time grows about linearly with `n_restarts`; 1 fits once.
+        Number of fits, each with its own k-means seed. The expression types change with the seed. The clones and
+        calls can change with them, because later steps make yes-or-no decisions on the types, e.g. which group of
+        cells sets the diploid baseline (without a reference) or whether a clone fitted from them merges into the
+        diploid clone. Of the fits, `copy_number` keeps the one whose aneuploid/diploid calls agree best with those of
+        the other fits (the highest mean share of cells with the same call). All of its outputs, i.e. labels, clones,
+        profiles and segments, come from that one fit. `copy_number_stability` holds the share of the fits that agree
+        with each cell's label. The run time grows about linearly with `n_restarts`, and 1 fits once.
     rng
         Seed or :class:`numpy.random.Generator` of the k-means starts of all fits and of the sample of
         `max_fit_cells`. `None` gives different results on each run. The earlier name `random_state` still works.

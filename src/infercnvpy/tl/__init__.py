@@ -103,7 +103,7 @@ def leiden(
         Return a modified copy of adata and leave adata unchanged.
     **kwargs
         Additional arguments passed to :func:`scanpy.tl.leiden`, e.g. `resolution`
-        or `random_state`.
+        or `rng`.
 
     Returns
     -------
