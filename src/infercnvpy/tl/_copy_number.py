@@ -288,7 +288,8 @@ def copy_number(
         Number of cells processed at a time.
     n_restarts
         Number of fits, each with its own k-means seed. The expression types change with the seed, and the clones
-        and calls can change with them. Of the fits, `copy_number` keeps the one whose aneuploid/diploid calls agree
+        and calls can change with them, because later steps make yes-or-no decisions on the types (e.g. which group
+        seeds the diploid baseline, or whether a weak clone merges into the diploid clone). Of the fits, `copy_number` keeps the one whose aneuploid/diploid calls agree
         best with those of the other fits (the highest mean share of cells with the same call), so all of its outputs,
         i.e. labels, clones, profiles and segments, come from that one fit. `copy_number_stability` holds the share of the fits
         that agree with each cell's label. The run time grows about linearly with `n_restarts`; 1 fits once.
