@@ -146,10 +146,10 @@ def _with_windows(starts, ends):
 def test_spatial_cnv_region_by_window_midpoint():
     """A range selects the windows whose midpoint lies in it, not every window that overlaps it."""
     adata = _with_windows([0, 100, 200, 300], [100, 200, 300, 400])  # midpoints 50, 150, 250, 350
-    np.testing.assert_array_equal(_region_columns(adata, "cnv", "chr1:120-260"), [1, 2])
-    np.testing.assert_array_equal(_region_columns(adata, "cnv", "chr1:150-150"), [1])
+    np.testing.assert_array_equal(_region_columns(adata, "cnv", "chr1:120-260", adata.obsm["X_cnv"].shape[1]), [1, 2])
+    np.testing.assert_array_equal(_region_columns(adata, "cnv", "chr1:150-150", adata.obsm["X_cnv"].shape[1]), [1])
     with pytest.raises(ValueError, match="No windows"):
-        _region_columns(adata, "cnv", "chr1:160-240")
+        _region_columns(adata, "cnv", "chr1:160-240", adata.obsm["X_cnv"].shape[1])
 
 
 @pytest.fixture

@@ -136,7 +136,7 @@ def test_reference_cells(sim):
 def test_inplace_and_obs(sim):
     adata = sim.adata(sim.counts(500, 30), status=["normal"] * 500)
     kwargs = {"reference_key": "status", "reference_cat": "normal", "centromeres": CENTROMERES}
-    assert cnv.tl.detectability(adata, key_added="det", random_state=3, **kwargs) is None
+    assert cnv.tl.detectability(adata, key_added="det", rng=3, **kwargs) is None
     table = adata.uns["det"]["table"]
     assert list(table["arm"].astype(str)) == ["chr1p", "chr1q", "chr2p", "chr2q", "chr3p", "chr3q", "chr4p", "chr4q"]
     assert table["n_genes"].eq(15).all()
@@ -144,7 +144,7 @@ def test_inplace_and_obs(sim):
     assert params["n_reference"] == 500
     assert params["centromeres"] == CENTROMERES
     assert params["exclude_chromosomes"] == ["chrY"]
-    assert params["random_state"] == 3
+    assert params["rng"] == 3
     info = adata.obs["det_information"].to_numpy()
     assert np.all(info >= 0)
     assert info.sum() == pytest.approx(500 * table["info"].sum())

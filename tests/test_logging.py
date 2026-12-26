@@ -53,7 +53,8 @@ def test_infercnv_one_line_and_no_progress_bar_at_info(adata_full_mock, caplog, 
 def test_infercnv_mean_reference_warns(adata_full_mock):
     with pytest.warns(UserWarning, match="mean of all cells as reference") as record:
         cnv.tl.infercnv(adata_full_mock, window_size=2, step=1, n_jobs=1)
-    assert record[0].filename == __file__
+    # the record also holds other packages' warnings, e.g. scipy's deprecations
+    assert next(w for w in record if "mean of all cells" in str(w.message)).filename == __file__
 
 
 @pytest.mark.parametrize("dynamic_threshold", [None, 1.5])  # a dense or a CSR X_cnv

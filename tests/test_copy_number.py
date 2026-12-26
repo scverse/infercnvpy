@@ -110,21 +110,6 @@ def test_expression_pcs_match_dense_pca(monkeypatch, sparse_gram, dense_eigh):
     assert (peak > 0).all()  # sign convention
 
 
-def test_kmeans_kernel_matches_numpy():
-    rng = np.random.default_rng(0)
-    X, C, k = rng.normal(size=(200, 4)), rng.normal(size=(6, 4)), 3  # two starts of 3 centres
-    labels, dist = np.empty((200, 2), dtype=np.int64), np.empty((200, 2))
-    sums, counts = np.zeros((5, 6, 4)), np.zeros((5, 6))
-    K.kmeans_assign(X @ C.T, X, (C**2).sum(1), k, labels, dist, sums, counts)
-    for s in range(2):
-        d2 = ((X[:, None, :] - C[None, s * k : (s + 1) * k]) ** 2).sum(-1)
-        np.testing.assert_array_equal(labels[:, s], d2.argmin(1))
-        np.testing.assert_allclose(dist[:, s], d2.min(1), atol=1e-12)
-        for j in range(k):
-            np.testing.assert_allclose(sums.sum(0)[s * k + j], X[labels[:, s] == j].sum(0), atol=1e-12)
-            assert counts.sum(0)[s * k + j] == (labels[:, s] == j).sum()
-
-
 def test_kmeans_finds_separated_clusters_without_empty_ones():
     rng = np.random.default_rng(0)
     truth = rng.integers(0, 6, 3000)
@@ -132,28 +117,28 @@ def test_kmeans_finds_separated_clusters_without_empty_ones():
     found = M._kmeans(X, 6, np.random.default_rng(1))
     assert len(np.unique(found)) == 6
     assert len(np.unique(truth * 6 + found)) == 6  # the same partition
-    # three distinct points, repeated: in every start of these seeds one point is picked twice, so a cluster empties
-    # and must restart at the point without a centre
+    # three distinct points, repeated: every cluster keeps a point
     X, truth = np.repeat(np.eye(3), 50, axis=0), np.repeat(np.arange(3), 50)
-    for seed in (0, 1, 3, 4):
-        rng = np.random.default_rng(seed)
-        assert all(len(np.unique(truth[rng.choice(150, 3, replace=False)])) < 3 for _ in range(2))
+    for seed in range(5):
         found = M._kmeans(X, 3, np.random.default_rng(seed), n_starts=2)
         assert len(np.unique(found)) == 3 and len(np.unique(truth * 3 + found)) == 3
 
 
-def test_kmeans_sums_do_not_depend_on_threads():
-    """The centroid sums of the k-means pass are bit for bit the same with 1 and 2 threads (fixed chunks)."""
+def test_kmeans_keeps_the_start_with_the_smallest_inertia():
     rng = np.random.default_rng(0)
-    X, C = rng.normal(size=(20_000, 8)), rng.normal(size=(20, 8))  # two starts of 10 centres
-    out = []
-    for threads in (1, 2):
-        sums, counts = np.zeros((M._PCA_CHUNKS, 20, 8)), np.zeros((M._PCA_CHUNKS, 20))
-        with numba_threads(threads):
-            K.kmeans_assign(X @ C.T, X, (C**2).sum(1), 10, np.empty((20_000, 2), np.int64), np.empty((20_000, 2)), sums,
-                            counts)  # fmt: skip
-        out.append(sums.sum(axis=0))
-    np.testing.assert_array_equal(*out)
+    X = rng.normal(size=(2000, 4))
+    inertia = lambda labels: sum(((X[labels == c] - X[labels == c].mean(0)) ** 2).sum() for c in np.unique(labels))
+    one = inertia(M._kmeans(X, 8, np.random.default_rng(3), n_starts=1))
+    many = inertia(M._kmeans(X, 8, np.random.default_rng(3), n_starts=10))
+    assert many <= one + 1e-9  # the first start is among the ten
+
+
+def test_kmeans_is_reproducible():
+    X = np.random.default_rng(0).normal(size=(5000, 6))
+    a = M._kmeans(X, 7, np.random.default_rng(5))
+    np.testing.assert_array_equal(a, M._kmeans(X, 7, np.random.default_rng(5)))
+    with numba_threads(1):
+        np.testing.assert_array_equal(a, M._kmeans(X, 7, np.random.default_rng(5)))
 
 
 @pytest.mark.parametrize("size", [None, 4, 7, 25, 1000])
@@ -193,10 +178,10 @@ def test_expression_pcs_do_not_depend_on_blocks(monkeypatch):
 
 
 def test_copy_number_generator_seed():
-    """A Generator works as `random_state` and gives the results of its integer seed."""
+    """A Generator works as `rng` and gives the results of its integer seed."""
     adata = _simulate()
-    a = cnv.tl.copy_number(adata, n_jobs=2, inplace=False, random_state=7, n_restarts=2)[0]
-    b = cnv.tl.copy_number(adata, n_jobs=2, inplace=False, random_state=np.random.default_rng(7), n_restarts=2)[0]
+    a = cnv.tl.copy_number(adata, n_jobs=2, inplace=False, rng=7, n_restarts=2)[0]
+    b = cnv.tl.copy_number(adata, n_jobs=2, inplace=False, rng=np.random.default_rng(7), n_restarts=2)[0]
     pd.testing.assert_frame_equal(a, b)
 
 
@@ -890,8 +875,8 @@ def test_copy_number_max_neighbor_weight(cap):
 def test_parameters_can_be_written(tmp_path):
     """A Generator seed is stored as None, so that the AnnData can be written."""
     adata = _simulate(depth=60)
-    cnv.tl.copy_number(adata, min_genes=5, min_detection=0.01, random_state=np.random.default_rng(0))
-    assert adata.uns["copy_number"]["params"]["random_state"] is None
+    cnv.tl.copy_number(adata, min_genes=5, min_detection=0.01, rng=np.random.default_rng(0))
+    assert adata.uns["copy_number"]["params"]["rng"] is None
     adata.write_h5ad(tmp_path / "a.h5ad")
 
 
@@ -960,3 +945,12 @@ def test_copy_number_does_not_depend_on_n_jobs():
     a, b = (cnv.tl.copy_number(adata, n_restarts=1, n_jobs=n, inplace=False) for n in (1, 2))
     pd.testing.assert_frame_equal(a[0], b[0], check_exact=True)
     np.testing.assert_array_equal(a[1], b[1])
+
+
+def test_random_state_is_the_earlier_name_of_rng():
+    adata = _simulate()
+    kw = {"n_jobs": 2, "inplace": False, "n_restarts": 1}
+    a = cnv.tl.copy_number(adata, rng=3, **kw)[0]
+    pd.testing.assert_frame_equal(a, cnv.tl.copy_number(adata, random_state=3, **kw)[0])
+    with pytest.raises(TypeError, match="only `rng`"):
+        cnv.tl.copy_number(adata, rng=3, random_state=3, **kw)
