@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
+from typing import cast
 
 import numpy as np
 import scanpy as sc
@@ -21,7 +22,7 @@ def _region_columns(adata: AnnData, use_rep: str, region: str) -> np.ndarray:
     chr_pos = dict(sorted(uns["chr_pos"].items(), key=lambda x: x[1]))
     if (chrom := m["chrom"]) not in chr_pos:
         raise ValueError(f"Chromosome {chrom!r} is not in `adata.uns[{use_rep!r}]['chr_pos']`.")
-    bounds = [*chr_pos.values(), adata.obsm[f"X_{use_rep}"].shape[1]]
+    bounds = [*chr_pos.values(), cast("int", adata.obsm[f"X_{use_rep}"].shape[1])]  # None only when lazy
     i = list(chr_pos).index(chrom)
     cols = np.arange(bounds[i], bounds[i + 1])
     if m["start"] is not None:
